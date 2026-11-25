@@ -104,6 +104,7 @@
             },
             "kind": "[parameters('kind')]",
             "properties": {
+                "isHnsEnabled": true,
                 "minimumTlsVersion": "[parameters('minimumTlsVersion')]",
                 "supportsHttpsTrafficOnly": "[parameters('supportsHttpsTrafficOnly')]",
                 "allowBlobPublicAccess": "[parameters('allowBlobPublicAccess')]",
