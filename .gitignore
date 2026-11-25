@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# Local datasets and model artifacts
+data/**/*.csv
+models/*
+
+# Azure deployment records (may contain sensitive information)
+**/deployment.json
+**/deployment_operations.json
+
+# Operating system
+.DS_Store
+Thumbs.dbs
