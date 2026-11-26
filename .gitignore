@@ -18,7 +18,10 @@ secrets.json
 data/**/*.csv
 models/*
 
-# Azure deployment records (may contain sensitive information)
+# Private Azure configuration backups
+/data-factory-private-backup-folder/
+
+# Azure deployment records
 **/deployment.json
 **/deployment_operations.json
 

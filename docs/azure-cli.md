@@ -177,3 +177,55 @@ Ne pas interpréter un résultat vide comme une absence de ressources si la comm
 ```
 
 Le script vérifie les codes de sortie Azure CLI, détecte les ressources existantes, crée les ressources manquantes et compare les empreintes du CSV. Ne pas inclure de clés de stockage, de jetons ou de secrets dans Git. L'authentification Entra nécessite les permissions de données appropriées.
+
+## 10. Azure Data Factory
+
+```powershell
+az extension add --name datafactory
+az extension show --name datafactory --output table
+az datafactory create `
+    --resource-group saibat-mohammed-mehdi `
+    --name adf-consumption-forecast-saibat --location northeurope
+az datafactory show `
+    --resource-group saibat-mohammed-mehdi `
+    --name adf-consumption-forecast-saibat `
+    --query provisioningState --output tsv
+```
+
+La création et le contrôle de la factory ont réussi le 26/11/2026. La commande `create` peut entraîner des coûts.
+
+## 11. Authentification du Linked Service
+
+```powershell
+az storage account show --name stconsumptionforecast `
+    --resource-group saibat-mohammed-mehdi `
+    --query allowSharedKeyAccess --output tsv
+az storage account keys list --account-name stconsumptionforecast `
+    --resource-group saibat-mohammed-mehdi --query "[].keyName" --output table
+```
+
+La deuxième commande n’affiche que les noms des clés. Ne jamais supprimer le filtre pour partager la sortie. L’attribution du rôle RBAC à l’identité managée a été refusée (`AuthorizationFailed`). Le Linked Service a été créé par clé de compte dans Studio ; respecter la politique pédagogique et préférer une identité managée à droits limités lorsque possible. L’extension de restauration utilise `listKeys()` dans ARM, sans valeur de clé enregistrée dans Git ou passée en argument CLI.
+
+## 12. Validation et déploiement ADF
+
+Le template autonome et ses paramètres reconstruits se trouvent dans `infrastructure/data-factory/`. Ils sont à valider et à tester après réactivation ; la validation locale JSON ne remplace pas la validation Azure. Ne pas versionner l’export brut non audité.
+
+```powershell
+$adfTemplate = (Resolve-Path "infrastructure/data-factory/template.json").Path
+$adfParameters = (Resolve-Path "infrastructure/data-factory/parameters.json").Path
+az deployment group validate `
+    --resource-group saibat-mohammed-mehdi `
+    --template-file "$adfTemplate" --parameters "@$adfParameters" --output none
+```
+
+Le script `deploy.ps1` valide et applique ensuite le template en mode incrémental. Utiliser `-SkipAdf` pour restaurer seulement le stockage sans modifier ADF. Le script ne déclenche pas le pipeline.
+
+## 13. Validation CSV et vérification de l’ingestion
+
+```powershell
+python .\src\validation.py
+az storage blob list --account-name stconsumptionforecast `
+    --container-name datalake --auth-mode login --output table
+```
+
+Le contrôle Python est local. Vérifier les exécutions dans ADF Studio → Monitor → Pipeline runs. Le fichier attendu se trouve sous `raw/YYYY/MM/DD/pjme-hourly.csv`, selon la date UTC de l’exécution. Télécharger la copie cible dans un fichier temporaire et comparer son SHA-256 au fichier original avant de poursuivre. L’exécution réussie et le contrôle cible ne sont pas encore confirmés.

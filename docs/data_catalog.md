@@ -1,6 +1,6 @@
 # Catalogue de données — PJME Hourly
 
-**Version initiale : 26/11/2026**
+**Mise à jour : 26/11/2026 — validation structurelle et configuration ADF**
 
 ## 1. Identification du jeu de données
 
@@ -17,7 +17,7 @@
 | Type MIME | `text/csv` |
 | Origine | Jeu de données PJME fourni pour le projet ; URL d'origine et licence à confirmer |
 | Fréquence nominale | Horaire |
-| État | Source chargée et intégrité vérifiée ; ingestion ADF non réalisée |
+| État | Source chargée et intégrité vérifiée ; configuration ADF exportée ; succès de l’ingestion non confirmé |
 
 ## 2. Schéma de référence
 
@@ -26,7 +26,7 @@
 | Datetime | Date/heure | Horodatage de l'observation | Index temporel et source des variables calendaires |
 | PJME_MW | Numérique | Mesure de consommation électrique en mégawatts (MW) | Variable cible |
 
-Les noms proviennent de l'inspection initiale. Le schéma, la précision des valeurs numériques, le format des dates, la période couverte, le fuseau horaire et la fréquence effective devront être confirmés par la validation du CSV. Ne pas assimiler les MW à des MWh ni supposer une série régulièrement espacée sans contrôle.
+Les noms, le format des dates et la période couverte ont été validés par `src/validation.py`. La précision métier des mesures, le fuseau horaire des observations et la fréquence effective restent à confirmer. Ne pas assimiler les MW à des MWh ni supposer une série régulièrement espacée sans contrôle.
 
 ## 3. Emplacements et cycle de vie
 
@@ -34,7 +34,7 @@ Les noms proviennent de l'inspection initiale. Le schéma, la précision des val
 |---|---|---|
 | Original local | `data/raw/` | Disponible |
 | Source cloud | `source/pjme-hourly.csv` | Disponible, vérifiée |
-| Zone brute ADLS Gen2 | `datalake/raw/YYYY/MM/DD/pjme-hourly.csv` | Prévue, non ingérée |
+| Zone brute ADLS Gen2 | `datalake/raw/YYYY/MM/DD/pjme-hourly.csv` | Configurée ; ingestion non confirmée |
 | Dataset Azure ML | À définir après ingestion | Prévu |
 
 Compte de stockage : `stconsumptionforecast` (North Europe).
@@ -43,7 +43,7 @@ URI logique de la source : `abfss://source@stconsumptionforecast.dfs.core.window
 
 URI cible prévue : `abfss://datalake@stconsumptionforecast.dfs.core.windows.net/raw/YYYY/MM/DD/pjme-hourly.csv`.
 
-`YYYY/MM/DD` correspond à la date d'ingestion, et non à la date des observations. Le fuseau utilisé pour ce partitionnement sera défini lors de la configuration ADF. La zone brute doit conserver le CSV sans transformation.
+`YYYY/MM/DD` correspond à la date d'ingestion, et non à la date des observations. Le partitionnement utilise la date UTC de déclenchement du pipeline. La zone brute doit conserver le CSV sans transformation.
 
 ## 4. Intégrité et qualité
 
@@ -52,11 +52,12 @@ URI cible prévue : `abfss://datalake@stconsumptionforecast.dfs.core.windows.net
 | Présence du fichier local et du blob | Vérifiée le 26/11/2026 |
 | Taille locale et cloud | Identique : 4 070 265 octets |
 | Empreinte SHA-256 local/cloud | Identique, vérifiée le 26/11/2026 |
-| En-têtes et nombre de colonnes | À valider formellement |
-| Nombre de lignes et période couverte | À confirmer et documenter |
-| Valeurs manquantes | À mesurer |
-| Doublons et horodatages répétés | À mesurer et analyser |
-| Types de données et format des dates | À valider |
+| En-têtes et nombre de colonnes | Validés : Datetime, PJME_MW (2 colonnes) |
+| Nombre de lignes et période couverte | 145 366 lignes ; 2002-01-01 01:00:00 à 2018-08-03 00:00:00 |
+| Valeurs manquantes | 0 |
+| Doublons et horodatages répétés | 4 occurrences supplémentaires d’horodatages répétés ; à analyser |
+| Types de données et format des dates | Dates YYYY-MM-DD HH:MM:SS ; 0 dates ou valeurs numériques invalides |
+| Lignes malformées | 0 |
 | Régularité de la série et ruptures temporelles | À contrôler |
 | Valeurs aberrantes | À analyser |
 | Intégrité après ingestion ADF | À vérifier après exécution |
@@ -69,7 +70,7 @@ Le script `scripts/deploy.ps1` télécharge une copie temporaire du blob source,
 - Authentification Microsoft Entra ID pour les opérations Azure CLI ; permissions de données nécessaires.
 - Chiffrement côté serveur confirmé lors du chargement du CSV.
 - Transfert sécurisé HTTPS et TLS 1.2 configurés dans le template du compte.
-- Aucun identifiant secret dans le catalogue ni dans les scripts.
+- Linked Service ADF `ls_adls_gen2` configuré par clé de compte après refus RBAC ; connexion testée. Privilégier l’identité managée si autorisée. Le template reconstruit récupère la clé via ARM `listKeys()` sans valeur statique. Ne pas versionner l’export brut non audité.
 - Conservation d'une copie originale hors d'Azure pour la restauration quotidienne ; ne pas confondre cette sauvegarde avec la suppression réversible des blobs.
 - Les champs de référence décrivent des mesures électriques horodatées, sans identifiant direct de personne dans le schéma connu. La provenance, la licence, les métadonnées, la présence éventuelle de données personnelles et la conformité RGPD restent à examiner avant tout usage ou partage au-delà du projet.
 
@@ -79,8 +80,8 @@ Le script `scripts/deploy.ps1` télécharge une copie temporaire du blob source,
 CSV local original
   -> Azure CLI upload (réalisé)
   -> source/pjme-hourly.csv (vérifié par SHA-256)
-  -> Azure Data Factory / Copy Data (prévu)
-  -> datalake/raw/YYYY/MM/DD/pjme-hourly.csv (prévu)
+  -> Azure Data Factory / pl_pjme_ingestion / copy_pjme_to_raw (configuration exportée)
+  -> datalake/raw/YYYY/MM/DD/pjme-hourly.csv (succès de copie non confirmé)
   -> Azure ML Datastore et Dataset (prévus)
   -> Prétraitement, entraînement et évaluation (prévus)
   -> forecastingmodelv1 et inférence (prévus)
@@ -88,4 +89,4 @@ CSV local original
 
 Preuves : [création des conteneurs](screenshots/07-storage-containers-created.png), [chargement du fichier](screenshots/08-source-dataset-uploaded.png) et [test d'intégrité](screenshots/09-storage-automation-test.png).
 
-Le catalogue sera complété après la validation du CSV, l'ingestion ADF et l'analyse de qualité dans Azure Machine Learning.
+Validation structurelle : [preuve](screenshots/16-csv-structure-validation.png). Les datasets ADF `ds_pjme_source` et `ds_pjme_raw` sont de type Binary ; le second utilise le paramètre `folderPath`. Le fichier brut ne doit subir aucune transformation. Le catalogue sera complété après la vérification de l’ingestion et l’analyse de qualité dans Azure Machine Learning.

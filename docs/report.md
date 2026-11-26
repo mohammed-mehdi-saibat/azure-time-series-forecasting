@@ -224,10 +224,105 @@ Le script s'arrête en cas de configuration non conforme ou de divergence d'empr
 
 Le script nécessite une souscription active, un groupe de ressources existant, les permissions de gestion et d'accès aux données, un nom de compte disponible si nécessaire et le CSV original conservé localement. Les branches de création et de chargement sont implémentées mais n'ont pas encore été exécutées automatiquement sur un environnement dépourvu des ressources lors du test présenté. Les opérations manuelles correspondantes ont réussi.
 
-La restauration du pipeline ADF, des données ingérées, des ressources Azure ML, du modèle et des résultats reste à mettre en œuvre. Les étapes détaillées sont décrites dans [restore.md](restore.md).
+À ce stade du test de stockage, la restauration ADF et des ressources Azure ML n’avait pas encore été mise en œuvre. La section 7 décrit la préparation ultérieure de la restauration ADF. Les étapes détaillées sont décrites dans [restore.md](restore.md).
 
 ## 6. État du projet et gouvernance initiale
 
 Le stockage ADLS Gen2 et la source du pipeline sont préparés. Une première version du [catalogue de données](data_catalog.md) décrit le schéma attendu du PJME, ses emplacements, sa traçabilité et les premiers contrôles d'intégrité. L'authentification Entra ID, la désactivation de l'accès anonyme et le chiffrement contribuent à sécuriser le stockage, mais ne constituent pas à eux seuls une démonstration de conformité RGPD.
 
-Les prochaines étapes sont le déploiement d'Azure Data Factory, la configuration des Linked Services et des datasets, la validation du CSV, puis l'ingestion dans la zone brute datée. Azure Machine Learning, l'évaluation du modèle et l'inférence seront réalisés ensuite. Aucun résultat d'entraînement ni aucune métrique de prévision n'est encore disponible.
+La section suivante présente la configuration ADF réalisée le 26/11/2026. Aucun résultat d’entraînement ni aucune métrique de prévision n’est encore disponible.
+
+## 7. Configuration de l’ingestion avec Azure Data Factory
+
+### 7.1. Déploiement et authentification
+
+| Paramètre | Valeur |
+|---|---|
+| Factory | `adf-consumption-forecast-saibat` |
+| Région | North Europe |
+| État de provisionnement | Succeeded |
+| Identité managée | SystemAssigned |
+| Integration Runtime | AutoResolveIntegrationRuntime |
+| Linked Service | `ls_adls_gen2` |
+| Connecteur | Azure Data Lake Storage Gen2 |
+| Authentification ADF | Clé de compte |
+
+La factory a été créée avec l’extension `datafactory` d’Azure CLI et vérifiée le 26/11/2026.
+
+![Déploiement ADF](screenshots/10-data-factory-deployment.png)
+
+*Figure 10 — Création de la factory.*
+
+L’attribution du rôle `Storage Blob Data Contributor` à l’identité managée a été refusée par la souscription pédagogique (`AuthorizationFailed` sur `Microsoft.Authorization/roleAssignments/write`). L’accès par clé de compte était activé ; l’utilisateur disposait de la permission de consulter les clés. Le Linked Service a été configuré par clé de compte dans ADF Studio, puis testé avec succès. Cette méthode donne des droits étendus sur le stockage ; elle doit respecter les règles de l’établissement et reste une alternative à l’identité managée avec des droits limités. Aucune valeur de clé ne doit être inscrite dans Git, les captures ou le rapport.
+
+![Linked Service ADF](screenshots/11-adf-linked-service-created.png)
+
+*Figure 11 — Linked Service ADLS Gen2.*
+
+![Test de connexion](screenshots/12-adf-linked-service-connection-test.png)
+
+*Figure 12 — Test de connexion au stockage.*
+
+### 7.2. Validation de la structure du CSV
+
+Le script `src/validation.py` analyse le fichier original avec la bibliothèque standard Python, sans le modifier. Il contrôle le schéma, la structure des lignes, les dates et les valeurs numériques.
+
+| Contrôle | Résultat |
+|---|---|
+| Taille | 4 070 265 octets |
+| Colonnes | Datetime, PJME_MW |
+| Nombre de lignes hors en-tête | 145 366 |
+| Lignes malformées | 0 |
+| Valeurs manquantes | 0 |
+| Dates invalides | 0 |
+| Valeurs numériques invalides | 0 |
+| Horodatages répétés (occurrences au-delà de la première) | 4 |
+| Début de période | 2002-01-01 01:00:00 |
+| Fin de période | 2018-08-03 00:00:00 |
+| Validation structurelle | Réussie |
+
+Les horodatages répétés devront être étudiés lors du prétraitement, notamment pour distinguer les doublons exacts, les mesures divergentes et les éventuels effets de changement d’heure. Le fuseau des observations et la régularité de la série ne sont pas établis par ce contrôle.
+
+![Validation du CSV](screenshots/16-csv-structure-validation.png)
+
+*Figure 16 — Résultat de la validation locale du CSV.*
+
+### 7.3. Datasets et pipeline
+
+| Élément | Configuration |
+|---|---|
+| Source | `ds_pjme_source` : `source/pjme-hourly.csv` |
+| Destination | `ds_pjme_raw` : `datalake`, répertoire `@dataset().folderPath`, fichier `pjme-hourly.csv` |
+| Format | Binary, sans compression |
+| Paramètre destination | `folderPath` (String) |
+| Pipeline | `pl_pjme_ingestion` |
+| Activité | `copy_pjme_to_raw` (Copy Data) |
+| Date de partitionnement | UTC, heure de déclenchement du pipeline |
+
+Expression transmise au paramètre de destination :
+
+```text
+@concat('raw/', formatDateTime(pipeline().TriggerTime, 'yyyy/MM/dd'))
+```
+
+Une première configuration a mélangé la source et la destination dans `Binary1`, provoquant une erreur de validation sur `folderPath`. La correction consiste à disposer de deux datasets distincts, avec chemin fixe pour la source et paramètre uniquement sur la destination. L’export ARM final confirme les deux noms attendus ainsi que le pipeline et le Linked Service.
+
+Le choix Binary évite la sérialisation et la transformation du fichier pendant la copie. La validation de structure est réalisée séparément. La copie ne doit pas supprimer le fichier source. Le chemin de destination prévu est `datalake/raw/YYYY/MM/DD/pjme-hourly.csv`. Une relance à la même date cible le même fichier ; l’historisation de plusieurs versions le même jour n’est pas mise en œuvre.
+
+### 7.4. Sauvegarde et reproductibilité ADF
+
+L’export ARM local contient les quatre objets attendus. Le paramètre d’authentification `ls_adls_gen2_accountKey` est déclaré `secureString`, sans valeur par défaut. L’archive d’origine est à conserver dans un emplacement privé hors du dépôt ; son contenu intégral n’a pas été vérifié.
+
+Un template autonome, `infrastructure/data-factory/template.json`, et ses paramètres sans secrets ont été préparés à partir de la configuration connue. Le template crée la factory et ses objets dépendants ; ARM récupère la clé actuelle avec `listKeys()` pendant le déploiement et la transmet au Linked Service sous forme `SecureString`. Aucun secret n’est renvoyé par les sorties du template. Le script `scripts/deploy.ps1` applique la configuration versionnée en mode incrémental après préparation du stockage. Ce template reconstruit doit être comparé à la configuration publiée et validé dans Azure ; il ne s’agit pas d’un export identique octet par octet.
+
+### 7.5. État des résultats
+
+- Création ADF et test du Linked Service : réussis.
+- Validation structurelle du CSV : réussie.
+- Configuration du pipeline : exportée.
+- Exécution réussie du pipeline : non confirmée.
+- Intégrité SHA-256 du fichier cible : à vérifier après ingestion.
+- Test du nouveau template et de la restauration automatique ADF : à réaliser.
+- Azure Machine Learning, entraînement, évaluation et inférence : à réaliser.
+
+Références techniques : [format Binary](https://learn.microsoft.com/fr-fr/azure/data-factory/format-binary), [template ARM ADF](https://learn.microsoft.com/en-us/azure/data-factory/quickstart-create-data-factory-resource-manager-template), [fonctions ARM de ressources](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/template-functions-resource).

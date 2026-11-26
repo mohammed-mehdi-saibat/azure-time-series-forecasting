@@ -47,22 +47,26 @@
 - [x] Automatisation du chargement des données
 - [x] Test du script étendu sur les ressources existantes
 - [x] Vérification de l'intégrité du fichier source avec SHA-256
-- [ ] Création d'Azure Data Factory
-- [ ] Sauvegarde de la configuration Azure Data Factory
+- [x] Création d'Azure Data Factory
+- [x] Sauvegarde de la configuration Azure Data Factory
 
 ## Phase 2 — Ingestion des données
 
-- [ ] Configuration des Linked Services
-- [ ] Configuration des datasets ADF
-- [ ] Validation de la structure du fichier CSV
-- [ ] Création du pipeline Copy Data
-- [ ] Configuration dynamique du chemin /raw/YYYY/MM/DD/
+- [x] Configuration des Linked Services
+- [x] Test de connexion au stockage
+- [x] Identification de la restriction RBAC et configuration alternative par clé de compte
+- [x] Configuration des datasets ADF
+- [x] Correction des références source/destination et du paramètre folderPath
+- [x] Validation de la structure du fichier CSV
+- [x] Création du pipeline Copy Data
+- [x] Configuration dynamique du chemin /raw/YYYY/MM/DD/
 - [ ] Exécution du pipeline d'ingestion
 - [ ] Vérification de l'intégrité des données ingérées
 - [ ] Supervision de l'exécution du pipeline
-- [ ] Sauvegarde du pipeline
-- [ ] Automatisation de la restauration du pipeline
-- [ ] Documentation du processus d'ingestion
+- [x] Sauvegarde du pipeline
+- [x] Préparation du template ARM ADF sans clé statique et intégration au script
+- [ ] Validation et test de la restauration du pipeline
+- [x] Documentation du processus d'ingestion
 
 ## Phase 3 — Azure Machine Learning
 
@@ -152,7 +156,14 @@
 | Blob source | source/pjme-hourly.csv |
 | Taille du fichier | 4 070 265 octets |
 | Intégrité du fichier source | SHA-256 identique au fichier local |
-| Chemin d'ingestion prévu | datalake/raw/YYYY/MM/DD/pjme-hourly.csv |
+| Chemin d'ingestion configuré | datalake/raw/YYYY/MM/DD/pjme-hourly.csv (UTC) |
+| Data Factory | adf-consumption-forecast-saibat |
+| Linked Service | ls_adls_gen2 (clé de compte ; RBAC restreint) |
+| Datasets ADF | ds_pjme_source / ds_pjme_raw (Binary) |
+| Pipeline | pl_pjme_ingestion |
+| Activité | copy_pjme_to_raw |
+| Lignes du CSV | 145 366 |
+| Horodatages répétés | 4 occurrences supplémentaires |
 | Compute Cluster prévu | Standard_DS11_v2 |
 | Type de compute prévu | CPU |
 | Nombre de vCPU prévu | 2 |
@@ -164,7 +175,7 @@
 | Données d'entraînement | 80 % |
 | Données de test | 20 % |
 
-Le compte de stockage, les conteneurs et le blob source sont disponibles et vérifiés lors du test du 26/11. Les configurations Azure ML et le chemin d'ingestion restent à mettre en œuvre.
+Le compte de stockage, les conteneurs et le blob source sont disponibles et vérifiés lors du test du 26/11. La configuration ADF a été exportée avec les quatre objets attendus. L’exécution de l’ingestion et le contrôle du fichier cible ne sont pas confirmés. Azure ML reste à mettre en œuvre.
 
 ---
 
@@ -261,14 +272,47 @@ Le compte de stockage, les conteneurs et le blob source sont disponibles et vér
 
 Le redéploiement manuel du compte de stockage à partir du template ARM a réussi le 25/11. Le script étendu a réussi son test sur l'infrastructure existante le 26/11 et a vérifié l'intégrité du blob source. Il inclut des branches de création conditionnelle du compte et des conteneurs ainsi que de chargement du CSV ; leur exécution automatique en l'absence des ressources n'a pas encore été testée. La restauration exige une souscription active, un groupe de ressources accessible, les permissions nécessaires et une copie locale du CSV.
 
+### 26/11/2026 — Configuration de l’ingestion ADF et préparation de la restauration
+
+#### Travail réalisé
+
+- Installation de l’extension Azure CLI `datafactory`, création de la factory `adf-consumption-forecast-saibat` en North Europe et vérification de l’état `Succeeded`.
+- Identité managée système créée avec la factory. La tentative d’attribution de `Storage Blob Data Contributor` a échoué (`AuthorizationFailed`, permission `Microsoft.Authorization/roleAssignments/write` manquante).
+- Vérification de `allowSharedKeyAccess=true` et de l’accès aux clés (noms uniquement). Configuration du Linked Service `ls_adls_gen2` par clé de compte et test de connexion réussi. Alternative à réserver au cadre pédagogique autorisé ; privilégier l’identité managée si l’administrateur peut attribuer les droits.
+- Choix de deux datasets Binary pour copier le CSV sans transformation. Correction d’une configuration initiale unique `Binary1` mélangeant source et destination ; séparation en `ds_pjme_source` et `ds_pjme_raw`.
+- Validation locale de la structure avec `src/validation.py` : 145 366 lignes, colonnes `Datetime`, `PJME_MW`, aucune ligne malformée ni valeur manquante, date ou valeur numérique invalide ; quatre occurrences supplémentaires d’horodatages répétés. Période : 2002-01-01 01:00:00 à 2018-08-03 00:00:00.
+- Configuration de `pl_pjme_ingestion` et de l’activité `copy_pjme_to_raw`, avec répertoire dynamique UTC `raw/YYYY/MM/DD` et préservation du fichier source.
+- Export ARM de la factory. Inspection locale : présence du Linked Service, des deux datasets et du pipeline. Le paramètre `ls_adls_gen2_accountKey` est de type `secureString`, sans valeur par défaut. Le contenu intégral de l’export n’a pas été audité pour les secrets.
+- Préparation d’un template ARM autonome recréé à partir de la configuration connue, avec récupération de la clé via `listKeys()` pendant le déploiement. Il ne constitue pas une copie exacte de l’export ; conserver l’archive d’origine séparément. Extension du script de restauration, à valider sur Azure.
+
+#### Difficultés et solutions
+
+| Difficulté | Solution |
+|---|---|
+| Attribution du rôle RBAC refusée | Linked Service par clé de compte ; test de connexion réussi |
+| `No value provided for parameter folderPath` | Séparation des datasets ; source fixe et paramètre uniquement sur la destination |
+| Risque de perte lors de la réinitialisation | Export de la configuration publiée et conservation locale ; préparation d’un template sans valeur de clé |
+
+#### Preuves
+
+- `docs/screenshots/10-data-factory-deployment.png`
+- `docs/screenshots/11-adf-linked-service-created.png`
+- `docs/screenshots/12-adf-linked-service-connection-test.png`
+- `docs/screenshots/16-csv-structure-validation.png`
+- Vérifier les captures 13 à 15 et 17 à 19 : conserver les versions finales corrigées lorsqu’elles sont disponibles.
+
+#### État à la clôture
+
+Configuration ADF exportée ; succès de l’exécution du pipeline non confirmé. La restauration ADF automatisée est préparée mais non validée en conditions réelles. Aucun modèle n’est encore entraîné.
+
 #### Prochaines étapes
 
-1. Enregistrer la documentation et les captures d'écran, puis publier les modifications sur GitHub.
-2. Créer Azure Data Factory dans North Europe et sauvegarder sa configuration.
-3. Configurer les Linked Services et les datasets source et destination.
-4. Valider la structure du CSV et créer le pipeline Copy Data vers le chemin daté.
-5. Exécuter le pipeline, vérifier les données ingérées et sauvegarder sa définition.
-6. Configurer Azure Machine Learning et le pipeline d'entraînement.
+1. Conserver les exports d’origine hors du dépôt et publier les fichiers sans secrets.
+2. Après réactivation, valider puis déployer la configuration de restauration si nécessaire.
+3. Vérifier les datasets, le Linked Service et le pipeline dans ADF Studio.
+4. Consulter les exécutions du pipeline ; déclencher une ingestion si aucune exécution réussie n’est disponible.
+5. Vérifier le chemin daté, la taille et l’empreinte SHA-256 du fichier ingéré.
+6. Créer l’environnement Azure Machine Learning et poursuivre l’entraînement.
 
 ---
 
@@ -297,7 +341,7 @@ Le redéploiement manuel du compte de stockage à partir du template ARM a réus
 3. Récupérer la dernière version du projet depuis GitHub et vérifier la disponibilité du CSV local.
 4. Vérifier les ressources Azure existantes.
 5. Exécuter le script `scripts/deploy.ps1`.
-6. Vérifier la conformité des ressources et l'intégrité du fichier source.
+6. Vérifier la conformité des ressources, l’intégrité du fichier source et la connexion ADF. Exécuter l’ingestion séparément si nécessaire.
 7. Effectuer les opérations de restauration manuelles encore nécessaires.
 8. Reprendre le développement à partir de la dernière tâche validée.
 
