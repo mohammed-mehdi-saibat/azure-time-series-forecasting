@@ -39,11 +39,14 @@
 - [x] Documentation de la configuration du compte de stockage
 - [x] Sauvegarde des preuves de réalisation
 - [ ] Test de restauration après réinitialisation quotidienne
-- [ ] Création du conteneur source
-- [ ] Création du conteneur datalake
-- [ ] Chargement du fichier CSV original
-- [ ] Automatisation de la création des conteneurs
-- [ ] Automatisation du chargement des données
+- [x] Création du conteneur source
+- [x] Création du conteneur datalake
+- [x] Chargement du fichier CSV original
+- [x] Vérification de la taille du fichier source dans Azure
+- [x] Automatisation de la création des conteneurs
+- [x] Automatisation du chargement des données
+- [x] Test du script étendu sur les ressources existantes
+- [x] Vérification de l'intégrité du fichier source avec SHA-256
 - [ ] Création d'Azure Data Factory
 - [ ] Sauvegarde de la configuration Azure Data Factory
 
@@ -112,7 +115,7 @@
 
 ## Phase 6 — Gouvernance et documentation
 
-- [ ] Création du catalogue de données
+- [ ] Création du catalogue de données (version initiale rédigée ; à compléter après ingestion)
 - [ ] Documentation de la qualité des données
 - [ ] Documentation de la sécurité
 - [ ] Documentation de la traçabilité
@@ -144,18 +147,24 @@
 | Transfert sécurisé | HTTPS |
 | Version TLS minimale | 1.2 |
 | Accès anonyme aux blobs | Désactivé |
+| Conteneur source | source |
+| Conteneur de destination | datalake |
+| Blob source | source/pjme-hourly.csv |
+| Taille du fichier | 4 070 265 octets |
+| Intégrité du fichier source | SHA-256 identique au fichier local |
+| Chemin d'ingestion prévu | datalake/raw/YYYY/MM/DD/pjme-hourly.csv |
 | Compute Cluster prévu | Standard_DS11_v2 |
-| Type de compute | CPU |
-| Nombre de vCPU | 2 |
-| Mémoire RAM | 14 Go |
-| Nombre minimum de nœuds | 0 |
-| Nombre maximum de nœuds | 1 |
-| Autoscaling | Activé |
+| Type de compute prévu | CPU |
+| Nombre de vCPU prévu | 2 |
+| Mémoire RAM prévue | 14 Go |
+| Nombre minimum de nœuds prévu | 0 |
+| Nombre maximum de nœuds prévu | 1 |
+| Autoscaling prévu | Activé |
 | Stratégie de séparation des données | Temporelle |
 | Données d'entraînement | 80 % |
 | Données de test | 20 % |
 
-Le compte de stockage a été déployé et vérifié. Les configurations relatives à Azure Machine Learning correspondent aux exigences du cahier des charges et restent à mettre en œuvre.
+Le compte de stockage, les conteneurs et le blob source sont disponibles et vérifiés lors du test du 26/11. Les configurations Azure ML et le chemin d'ingestion restent à mettre en œuvre.
 
 ---
 
@@ -167,43 +176,27 @@ Le compte de stockage a été déployé et vérifié. Les configurations relativ
 
 - Analyse des exigences fonctionnelles et techniques du cahier des charges.
 - Inspection initiale du dataset PJME.
-- Création de la structure locale du projet.
-- Initialisation du dépôt Git et publication sur GitHub.
-- Création du groupe de ressources Azure.
-- Déploiement initial du compte de stockage Azure.
-- Téléchargement des informations de déploiement.
-- Export du template ARM et du fichier de paramètres.
-- Identification de l'absence de la propriété isHnsEnabled dans le template ARM.
-- Confirmation de la désactivation de l'espace de noms hiérarchique dans Azure Portal.
+- Création de la structure locale du projet, initialisation de Git et publication sur GitHub.
+- Création du groupe de ressources Azure et déploiement initial du compte de stockage.
+- Téléchargement des informations de déploiement et export du template ARM et du fichier de paramètres.
+- Identification de l'absence de la propriété `isHnsEnabled` dans le template ARM et confirmation de la désactivation de l'espace de noms hiérarchique dans Azure Portal.
 - Correction du template ARM.
-- Installation et configuration d'Azure CLI.
-- Authentification auprès de la souscription Azure.
-- Vérification du groupe de ressources et des ressources existantes.
-- Validation du template ARM corrigé.
-- Vérification de l'absence de conteneurs dans le compte de stockage initial.
-- Suppression du compte de stockage initial.
-- Redéploiement du compte de stockage à partir du template ARM corrigé.
+- Installation et configuration d'Azure CLI, authentification auprès de la souscription et vérification du groupe de ressources.
+- Validation du template ARM corrigé avec Azure CLI.
+- Vérification de l'absence de conteneurs, suppression du compte de stockage initial et redéploiement à partir du template ARM corrigé.
 - Vérification de l'activation des fonctionnalités ADLS Gen2.
-- Développement du script PowerShell de restauration.
-- Test du script sur l'infrastructure existante.
-- Rédaction de la procédure de restauration.
-- Rédaction de la référence des commandes Azure CLI.
-- Documentation de la configuration technique dans le rapport de projet.
+- Développement et test du script PowerShell sur l'infrastructure existante.
+- Rédaction de la procédure de restauration, de la référence Azure CLI et de la documentation technique.
 - Conservation des captures d'écran comme preuves de réalisation.
+- Versionnement et publication des modifications sur GitHub.
 
 #### Décisions techniques
 
-- Utilisation de la région North Europe conformément au cahier des charges.
-- Utilisation du niveau de performance Standard.
-- Utilisation de la redondance locale LRS pour limiter les coûts.
+- Région North Europe, performance Standard et redondance locale LRS pour respecter les exigences et limiter les coûts.
 - Activation de l'espace de noms hiérarchique pour bénéficier des fonctionnalités ADLS Gen2.
-- Utilisation du niveau d'accès Hot pour les consultations fréquentes des données.
-- Désactivation de l'accès anonyme aux blobs.
-- Utilisation de Git et GitHub pour le versionnement et la traçabilité.
-- Utilisation des templates ARM pour la reproductibilité de l'infrastructure.
-- Utilisation d'Azure CLI et de PowerShell pour automatiser les déploiements.
-- Déploiement des ressources uniquement lorsqu'elles sont nécessaires.
-- Vérification des ressources existantes avant toute nouvelle création.
+- Niveau d'accès Hot et désactivation de l'accès anonyme aux blobs.
+- Utilisation de Git, GitHub, des templates ARM, d'Azure CLI et de PowerShell pour la traçabilité et la reproductibilité.
+- Déploiement des ressources uniquement lorsqu'elles sont nécessaires ; vérification des ressources existantes avant toute nouvelle création.
 
 #### Difficultés rencontrées et solutions
 
@@ -213,7 +206,7 @@ Le compte de stockage a été déployé et vérifié. Les configurations relativ
 | Réinitialisation quotidienne de l'environnement Azure | Conservation des configurations et développement d'une procédure de restauration |
 | Espace de noms hiérarchique désactivé | Correction du template ARM et redéploiement du compte de stockage |
 | Azure CLI non reconnu dans PowerShell | Actualisation de la variable d'environnement PATH |
-| Erreur de lecture du template ARM | Vérification du JSON, de l'encodage et utilisation des chemins absolus |
+| Erreur de lecture du template ARM | Vérification du JSON et utilisation des chemins absolus ; cause exacte non isolée |
 | Erreur d'interprétation de la requête JMESPath sous Windows | Utilisation de PowerShell pour compter les conteneurs |
 
 #### Preuves de réalisation
@@ -225,6 +218,34 @@ Le compte de stockage a été déployé et vérifié. Les configurations relativ
 - `docs/screenshots/05-storage-account-hns-enabled.png`
 - `docs/screenshots/06-deployment-script-test.png`
 
+### 26/11/2026 — Préparation du stockage et intégrité des données
+
+#### Travail réalisé
+
+- Vérification de la disponibilité du compte de stockage ADLS Gen2.
+- Création des conteneurs privés `source` et `datalake` avec Azure CLI.
+- Localisation du fichier CSV original dans `data/raw/` (4 070 265 octets).
+- Chargement du fichier original dans `source/pjme-hourly.csv`, sans transformation des données.
+- Vérification du nom du blob, de sa taille, de son type `BlockBlob` et du type de contenu `text/csv`.
+- Extension de `scripts/deploy.ps1` : vérification des fichiers locaux, gestion centralisée des erreurs, contrôle de l'accès anonyme, création conditionnelle des conteneurs et chargement conditionnel du CSV.
+- Téléchargement temporaire du blob et comparaison de son empreinte SHA-256 avec celle du fichier local.
+- Test réussi du script étendu sur le compte, les conteneurs et le blob existants ; empreintes identiques.
+- Rédaction de la mise à jour des documents de projet et de la première version du catalogue de données.
+
+#### Décisions techniques
+
+- Deux conteneurs dans un même compte de stockage : `source` simule la source de données ; `datalake` reçoit les données ingérées par ADF.
+- Authentification Microsoft Entra ID (`--auth-mode login`) pour les commandes de stockage, sans clé intégrée dans le script.
+- Conservation du fichier original sous un nom cloud stable : `pjme-hourly.csv`.
+- Interdiction de l'écrasement automatique du blob source ; en cas de divergence d'empreinte, arrêt du script.
+- Aucun chargement manuel dans le conteneur `datalake` : l'ingestion datée sera réalisée par Azure Data Factory.
+
+#### Preuves de réalisation
+
+- `docs/screenshots/07-storage-containers-created.png`
+- `docs/screenshots/08-source-dataset-uploaded.png`
+- `docs/screenshots/09-storage-automation-test.png`
+
 #### Fichiers de configuration et d'automatisation
 
 - `infrastructure/storage-account/template.json`
@@ -233,27 +254,21 @@ Le compte de stockage a été déployé et vérifié. Les configurations relativ
 - `docs/restore.md`
 - `docs/azure-cli.md`
 - `docs/report.md`
+- `docs/data_catalog.md`
 - `progress.md`
 
 #### État de la reproductibilité
 
-Le redéploiement du compte de stockage à partir du template ARM a été réalisé avec succès.
-
-Le script PowerShell permet de vérifier l'existence du compte de stockage, de le déployer s'il est absent et de contrôler la conformité de ses principales configurations.
-
-Le fonctionnement du script a été testé sur une infrastructure existante.
-
-La restauration automatique après une réinitialisation complète de l'environnement Azure reste à valider.
+Le redéploiement manuel du compte de stockage à partir du template ARM a réussi le 25/11. Le script étendu a réussi son test sur l'infrastructure existante le 26/11 et a vérifié l'intégrité du blob source. Il inclut des branches de création conditionnelle du compte et des conteneurs ainsi que de chargement du CSV ; leur exécution automatique en l'absence des ressources n'a pas encore été testée. La restauration exige une souscription active, un groupe de ressources accessible, les permissions nécessaires et une copie locale du CSV.
 
 #### Prochaines étapes
 
-1. Effectuer un commit des nouvelles configurations et de la documentation.
-2. Publier les modifications sur GitHub.
-3. Créer les conteneurs source et datalake.
-4. Charger le fichier CSV original.
-5. Automatiser la création des conteneurs et le chargement des données.
-6. Déployer Azure Data Factory.
-7. Développer le pipeline d'ingestion.
+1. Enregistrer la documentation et les captures d'écran, puis publier les modifications sur GitHub.
+2. Créer Azure Data Factory dans North Europe et sauvegarder sa configuration.
+3. Configurer les Linked Services et les datasets source et destination.
+4. Valider la structure du CSV et créer le pipeline Copy Data vers le chemin daté.
+5. Exécuter le pipeline, vérifier les données ingérées et sauvegarder sa définition.
+6. Configurer Azure Machine Learning et le pipeline d'entraînement.
 
 ---
 
@@ -261,12 +276,13 @@ La restauration automatique après une réinitialisation complète de l'environn
 
 - [ ] Sauvegarder les nouvelles configurations Azure.
 - [ ] Sauvegarder les scripts et les définitions des pipelines.
-- [ ] Sauvegarder les données et les résultats disponibles.
+- [ ] Sauvegarder les données et les résultats disponibles hors d'Azure, notamment le CSV original.
 - [ ] Conserver les captures d'écran importantes.
 - [ ] Actualiser progress.md.
 - [ ] Actualiser docs/report.md.
 - [ ] Actualiser docs/restore.md.
 - [ ] Actualiser docs/azure-cli.md.
+- [ ] Actualiser docs/data_catalog.md.
 - [ ] Vérifier l'absence d'informations sensibles dans les fichiers versionnés.
 - [ ] Effectuer un commit Git.
 - [ ] Publier les modifications sur GitHub.
@@ -278,11 +294,11 @@ La restauration automatique après une réinitialisation complète de l'environn
 
 1. Vérifier que la souscription Azure est active.
 2. S'authentifier avec Azure CLI.
-3. Récupérer la dernière version du projet depuis GitHub.
+3. Récupérer la dernière version du projet depuis GitHub et vérifier la disponibilité du CSV local.
 4. Vérifier les ressources Azure existantes.
-5. Exécuter le script scripts/deploy.ps1.
-6. Vérifier la conformité des ressources restaurées.
+5. Exécuter le script `scripts/deploy.ps1`.
+6. Vérifier la conformité des ressources et l'intégrité du fichier source.
 7. Effectuer les opérations de restauration manuelles encore nécessaires.
 8. Reprendre le développement à partir de la dernière tâche validée.
 
-La procédure détaillée est disponible dans docs/restore.md.
+La procédure détaillée est disponible dans [docs/restore.md](docs/restore.md).

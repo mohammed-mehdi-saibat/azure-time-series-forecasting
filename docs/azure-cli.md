@@ -1,6 +1,8 @@
 # Référence des commandes Azure CLI
 
-## Authentification et souscription
+Commandes utilisées ou prévues pour le projet Azure Time Series Forecasting. Les exemples multilignes sont destinés à Windows PowerShell (` en fin de ligne). Sous Bash, utiliser `\` à la place du caractère de continuation PowerShell et adapter les chemins et les variables.
+
+## 1. Authentification et souscription
 
 | Commande | Description |
 |---|---|
@@ -9,24 +11,130 @@
 | `az account show` | Consulter la souscription active |
 | `az account set` | Sélectionner une souscription |
 
-## Gestion des ressources
+```powershell
+az account set --subscription formation-devops-simplon
+az account show --output table
+```
+
+## 2. Gestion des ressources
 
 | Commande | Description |
 |---|---|
 | `az group show` | Consulter un groupe de ressources |
 | `az resource list` | Lister les ressources Azure |
 | `az storage account show` | Consulter un compte de stockage |
-| `az storage account delete` | Supprimer un compte de stockage |
-| `az storage container list` | Lister les conteneurs |
+| `az storage account delete` | Supprimer un compte de stockage ; opération destructive |
 
-## Infrastructure as Code
+```powershell
+az resource list --resource-group saibat-mohammed-mehdi --output table
+az storage account show `
+    --name stconsumptionforecast `
+    --resource-group saibat-mohammed-mehdi `
+    --query isHnsEnabled --output tsv
+```
+
+## 3. Infrastructure as Code
 
 | Commande | Description |
 |---|---|
 | `az deployment group validate` | Valider un template ARM sans déployer les ressources |
 | `az deployment group create` | Déployer les ressources définies dans un template ARM |
 
-## Paramètres importants
+```powershell
+$template = (Resolve-Path "infrastructure/storage-account/template.json").Path
+$parameters = (Resolve-Path "infrastructure/storage-account/parameters.json").Path
+
+az deployment group validate `
+    --resource-group saibat-mohammed-mehdi `
+    --template-file "$template" --parameters "@$parameters"
+
+az deployment group create `
+    --name storage-account-deployment `
+    --resource-group saibat-mohammed-mehdi `
+    --template-file "$template" --parameters "@$parameters" `
+    --mode Incremental
+```
+
+La validation ne garantit pas à elle seule le succès du déploiement. La création peut entraîner des coûts.
+
+## 4. Gestion des conteneurs
+
+| Commande | Description |
+|---|---|
+| `az storage container create` | Créer un conteneur |
+| `az storage container exists` | Vérifier son existence |
+| `az storage container list` | Lister les conteneurs |
+
+```powershell
+az storage container create `
+    --account-name stconsumptionforecast --name source --auth-mode login
+
+az storage container create `
+    --account-name stconsumptionforecast --name datalake --auth-mode login
+
+az storage container exists `
+    --account-name stconsumptionforecast --name source `
+    --auth-mode login --query exists --output tsv
+
+az storage container list `
+    --account-name stconsumptionforecast --auth-mode login --output table
+```
+
+## 5. Gestion des blobs
+
+| Commande | Description |
+|---|---|
+| `az storage blob upload` | Charger un fichier local dans Azure Storage |
+| `az storage blob list` | Lister les blobs d'un conteneur |
+| `az storage blob exists` | Vérifier l'existence d'un blob |
+| `az storage blob show` | Consulter ses propriétés |
+| `az storage blob download` | Télécharger une copie d'un blob |
+
+```powershell
+$csvPath = (Resolve-Path "data/raw/pjme-hourly-6951852bda3c4588058217-6b0301ed73529299939021.csv").Path
+
+az storage blob upload `
+    --account-name stconsumptionforecast `
+    --container-name source --name pjme-hourly.csv `
+    --file "$csvPath" --content-type text/csv `
+    --auth-mode login --overwrite false
+
+az storage blob list `
+    --account-name stconsumptionforecast `
+    --container-name source --auth-mode login --output table
+
+az storage blob exists `
+    --account-name stconsumptionforecast `
+    --container-name source --name pjme-hourly.csv `
+    --auth-mode login --query exists --output tsv
+```
+
+Le chargement est effectué uniquement si le blob est absent par `scripts/deploy.ps1`. Pour les commandes manuelles, vérifier chaque code de sortie avant de poursuivre.
+
+## 6. Vérification de l'intégrité avec PowerShell
+
+```powershell
+$tempFile = Join-Path ([System.IO.Path]::GetTempPath()) "$([guid]::NewGuid()).csv"
+try {
+    az storage blob download `
+        --account-name stconsumptionforecast `
+        --container-name source --name pjme-hourly.csv `
+        --file "$tempFile" --auth-mode login --output none
+    if ($LASTEXITCODE -ne 0) { throw "Échec du téléchargement." }
+    $localHash = (Get-FileHash -LiteralPath $csvPath -Algorithm SHA256).Hash
+    $azureHash = (Get-FileHash -LiteralPath $tempFile -Algorithm SHA256).Hash
+    if ($localHash -ne $azureHash) { throw "Empreintes différentes." }
+    Write-Host "Intégrité vérifiée : $localHash"
+} finally {
+    if (Test-Path -LiteralPath $tempFile) {
+        Remove-Item -LiteralPath $tempFile -Force
+    }
+}
+```
+
+`Get-FileHash` est une commande PowerShell, pas une commande Azure CLI. Sous Linux Bash, l'équivalent pour calculer une empreinte SHA-256 est `sha256sum fichier.csv`.
+
+## 7. Paramètres importants
 
 | Paramètre | Description |
 |---|---|
@@ -35,13 +143,37 @@
 | `--parameters` | Paramètres du déploiement |
 | `--output table` | Affichage sous forme de tableau |
 | `--output json` | Affichage au format JSON |
-| `--output tsv` | Affichage sous forme de valeurs séparées par des tabulations |
+| `--output tsv` | Valeurs séparées par des tabulations |
+| `--output none` | Masquer la sortie normale |
 | `--query` | Filtrage des résultats avec JMESPath |
 | `--mode Incremental` | Déploiement incrémental |
 | `--auth-mode login` | Authentification via Microsoft Entra ID |
+| `--account-name` | Nom du compte de stockage |
+| `--container-name` | Nom du conteneur d'un blob |
+| `--name` | Nom de la ressource ciblée |
+| `--file` | Chemin du fichier local |
+| `--content-type` | Type MIME du blob |
+| `--overwrite false` | Ne pas écraser un blob existant |
 
-## Problèmes rencontrés
+## 8. Problèmes rencontrés
 
-- Variable PATH non actualisée dans PowerShell.
-- Erreur de lecture du template résolue après vérification de l'encodage et utilisation des chemins absolus.
-- Problème d'interprétation des parenthèses JMESPath sous Windows, contourné avec PowerShell.
+- Variable PATH non actualisée dans PowerShell : rouvrir le terminal et vérifier `Get-Command az`.
+- Erreur de lecture du template : vérification du JSON avec `ConvertFrom-Json`, puis réussite avec les chemins absolus ; cause exacte non isolée.
+- Interprétation des parenthèses JMESPath par le lanceur Windows : utilisation de PowerShell pour compter les conteneurs.
+
+```powershell
+$containers = az storage container list `
+    --account-name stconsumptionforecast --auth-mode login --output json |
+    ConvertFrom-Json
+$containers.Count
+```
+
+Ne pas interpréter un résultat vide comme une absence de ressources si la commande a échoué. Vérifier `$LASTEXITCODE`.
+
+## 9. Automatisation et sécurité
+
+```powershell
+.\scripts\deploy.ps1
+```
+
+Le script vérifie les codes de sortie Azure CLI, détecte les ressources existantes, crée les ressources manquantes et compare les empreintes du CSV. Ne pas inclure de clés de stockage, de jetons ou de secrets dans Git. L'authentification Entra nécessite les permissions de données appropriées.
