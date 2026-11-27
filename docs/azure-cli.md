@@ -208,7 +208,7 @@ La deuxième commande n’affiche que les noms des clés. Ne jamais supprimer le
 
 ## 12. Validation et déploiement ADF
 
-Le template autonome et ses paramètres reconstruits se trouvent dans `infrastructure/data-factory/`. Ils sont à valider et à tester après réactivation ; la validation locale JSON ne remplace pas la validation Azure. Ne pas versionner l’export brut non audité.
+Le template autonome et ses paramètres reconstruits se trouvent dans `infrastructure/data-factory/`. Ils ont été validés et déployés avec succès le 27/11 ; la validation locale JSON ne remplace pas la validation Azure. Ne pas versionner l’export brut non audité.
 
 ```powershell
 $adfTemplate = (Resolve-Path "infrastructure/data-factory/template.json").Path
@@ -228,4 +228,49 @@ az storage blob list --account-name stconsumptionforecast `
     --container-name datalake --auth-mode login --output table
 ```
 
-Le contrôle Python est local. Vérifier les exécutions dans ADF Studio → Monitor → Pipeline runs. Le fichier attendu se trouve sous `raw/YYYY/MM/DD/pjme-hourly.csv`, selon la date UTC de l’exécution. Télécharger la copie cible dans un fichier temporaire et comparer son SHA-256 au fichier original avant de poursuivre. L’exécution réussie et le contrôle cible ne sont pas encore confirmés.
+Le contrôle Python est local. Vérifier les exécutions dans ADF Studio → Monitor → Pipeline runs. Le fichier attendu se trouve sous `raw/YYYY/MM/DD/pjme-hourly.csv`, selon la date UTC de l’exécution. Télécharger la copie cible dans un fichier temporaire et comparer son SHA-256 au fichier original avant de poursuivre. L’exécution et le contrôle SHA-256 cible ont réussi le 27/11/2026.
+
+### Exécution et suivi via Azure CLI
+
+```powershell
+$runId = az datafactory pipeline create-run `
+    --resource-group saibat-mohammed-mehdi `
+    --factory-name adf-consumption-forecast-saibat `
+    --name pl_pjme_ingestion --query runId --output tsv
+if ($LASTEXITCODE -ne 0 -or -not $runId) { throw "Échec du déclenchement." }
+
+az datafactory pipeline-run show `
+    --resource-group saibat-mohammed-mehdi `
+    --factory-name adf-consumption-forecast-saibat `
+    --run-id $runId --query status --output tsv
+```
+
+Répéter uniquement la commande de suivi jusqu’à `Succeeded`, `Failed` ou `Cancelled`. En cas d’échec, examiner le détail de l’exécution. Le 27/11, le statut final était `Succeeded`.
+
+### Contrôle SHA-256 du fichier ingéré
+
+Adapter `$blobPath` au chemin réellement observé dans le conteneur `datalake` après chaque exécution.
+
+```powershell
+$localFile = (Resolve-Path "data/raw/pjme-hourly-6951852bda3c4588058217-6b0301ed73529299939021.csv").Path
+$blobPath = "raw/2026/11/27/pjme-hourly.csv"
+$tempFile = Join-Path $env:TEMP "$([guid]::NewGuid()).csv"
+try {
+    az storage blob download `
+        --account-name stconsumptionforecast --container-name datalake `
+        --name $blobPath --file "$tempFile" --auth-mode login --output none
+    if ($LASTEXITCODE -ne 0) { throw "Échec du téléchargement." }
+    $localHash = (Get-FileHash -LiteralPath $localFile -Algorithm SHA256).Hash
+    $ingestedHash = (Get-FileHash -LiteralPath $tempFile -Algorithm SHA256).Hash
+    Write-Host "Local SHA256: $localHash"
+    Write-Host "Ingested SHA256: $ingestedHash"
+    if ($localHash -ne $ingestedHash) { throw "Empreintes différentes." }
+    Write-Host "INGESTION INTEGRITY VERIFIED"
+} finally {
+    if (Test-Path -LiteralPath $tempFile) { Remove-Item -LiteralPath $tempFile -Force }
+}
+```
+
+## 14. Stratégie d’exécution PowerShell
+
+`Get-ExecutionPolicy -List` permet de diagnostiquer un blocage de script. Si le fichier téléchargé a été vérifié et que la politique l’autorise, `Unblock-File -LiteralPath ".\scripts\deploy.ps1"` retire son marquage Internet sans modifier la stratégie d’exécution. Ne pas contourner une stratégie imposée par l’administrateur.

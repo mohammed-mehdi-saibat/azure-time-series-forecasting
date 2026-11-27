@@ -1,6 +1,6 @@
 # Catalogue de données — PJME Hourly
 
-**Mise à jour : 26/11/2026 — validation structurelle et configuration ADF**
+**Mise à jour : 27/11/2026 — ingestion et intégrité vérifiées**
 
 ## 1. Identification du jeu de données
 
@@ -17,7 +17,7 @@
 | Type MIME | `text/csv` |
 | Origine | Jeu de données PJME fourni pour le projet ; URL d'origine et licence à confirmer |
 | Fréquence nominale | Horaire |
-| État | Source chargée et intégrité vérifiée ; configuration ADF exportée ; succès de l’ingestion non confirmé |
+| État | Source et fichier ingéré vérifiés ; exécution ADF réussie |
 
 ## 2. Schéma de référence
 
@@ -34,14 +34,14 @@ Les noms, le format des dates et la période couverte ont été validés par `sr
 |---|---|---|
 | Original local | `data/raw/` | Disponible |
 | Source cloud | `source/pjme-hourly.csv` | Disponible, vérifiée |
-| Zone brute ADLS Gen2 | `datalake/raw/YYYY/MM/DD/pjme-hourly.csv` | Configurée ; ingestion non confirmée |
+| Zone brute ADLS Gen2 | `datalake/raw/YYYY/MM/DD/pjme-hourly.csv` | Ingestion réussie le 27/11 |
 | Dataset Azure ML | À définir après ingestion | Prévu |
 
 Compte de stockage : `stconsumptionforecast` (North Europe).
 
 URI logique de la source : `abfss://source@stconsumptionforecast.dfs.core.windows.net/pjme-hourly.csv`.
 
-URI cible prévue : `abfss://datalake@stconsumptionforecast.dfs.core.windows.net/raw/YYYY/MM/DD/pjme-hourly.csv`.
+URI cible générique : `abfss://datalake@stconsumptionforecast.dfs.core.windows.net/raw/YYYY/MM/DD/pjme-hourly.csv`.
 
 `YYYY/MM/DD` correspond à la date d'ingestion, et non à la date des observations. Le partitionnement utilise la date UTC de déclenchement du pipeline. La zone brute doit conserver le CSV sans transformation.
 
@@ -60,7 +60,7 @@ URI cible prévue : `abfss://datalake@stconsumptionforecast.dfs.core.windows.net
 | Lignes malformées | 0 |
 | Régularité de la série et ruptures temporelles | À contrôler |
 | Valeurs aberrantes | À analyser |
-| Intégrité après ingestion ADF | À vérifier après exécution |
+| Intégrité après ingestion ADF | SHA-256 identique au fichier original, 27/11/2026 |
 
 Le script `scripts/deploy.ps1` télécharge une copie temporaire du blob source, compare les empreintes SHA-256 et supprime cette copie. Un résultat identique confirme avec une très forte confiance l'identité des contenus. Cela ne prouve pas la qualité métier ni la validité du schéma.
 
@@ -80,8 +80,8 @@ Le script `scripts/deploy.ps1` télécharge une copie temporaire du blob source,
 CSV local original
   -> Azure CLI upload (réalisé)
   -> source/pjme-hourly.csv (vérifié par SHA-256)
-  -> Azure Data Factory / pl_pjme_ingestion / copy_pjme_to_raw (configuration exportée)
-  -> datalake/raw/YYYY/MM/DD/pjme-hourly.csv (succès de copie non confirmé)
+  -> Azure Data Factory / pl_pjme_ingestion / copy_pjme_to_raw (exécuté avec succès)
+  -> datalake/raw/YYYY/MM/DD/pjme-hourly.csv (copie vérifiée le 27/11)
   -> Azure ML Datastore et Dataset (prévus)
   -> Prétraitement, entraînement et évaluation (prévus)
   -> forecastingmodelv1 et inférence (prévus)
@@ -89,4 +89,20 @@ CSV local original
 
 Preuves : [création des conteneurs](screenshots/07-storage-containers-created.png), [chargement du fichier](screenshots/08-source-dataset-uploaded.png) et [test d'intégrité](screenshots/09-storage-automation-test.png).
 
-Validation structurelle : [preuve](screenshots/16-csv-structure-validation.png). Les datasets ADF `ds_pjme_source` et `ds_pjme_raw` sont de type Binary ; le second utilise le paramètre `folderPath`. Le fichier brut ne doit subir aucune transformation. Le catalogue sera complété après la vérification de l’ingestion et l’analyse de qualité dans Azure Machine Learning.
+Validation structurelle : [preuve](screenshots/16-csv-structure-validation.png). Les datasets ADF `ds_pjme_source` et `ds_pjme_raw` sont de type Binary ; le second utilise le paramètre `folderPath`. Le fichier brut ne doit subir aucune transformation. Le catalogue sera complété après l’analyse de qualité dans Azure Machine Learning.
+
+## 7. Instance ingérée et contrôles du 27/11/2026
+
+| Propriété | Résultat |
+|---|---|
+| Chemin exact | `datalake/raw/2026/11/27/pjme-hourly.csv` |
+| Taille | 4 070 265 octets |
+| Type MIME du blob cible | `application/octet-stream` |
+| État de l’exécution ADF | Succeeded |
+| SHA-256 commun | `4EB2B16D42BF07EC41AB55CB842191594CB69452725A6D3C0991658A628FDE84` |
+
+URI : `abfss://datalake@stconsumptionforecast.dfs.core.windows.net/raw/2026/11/27/pjme-hourly.csv`.
+
+Preuves : [restauration](screenshots/17-infrastructure-restoration-test.png), [connexion](screenshots/18-adf-restored-connection-test.png), [exécution](screenshots/19-adf-pipeline-run-success.png), [blob cible](screenshots/20-adf-ingested-dataset.png), [intégrité](screenshots/21-adf-ingestion-integrity.png).
+
+Le fichier cible est prêt à être référencé par Azure ML. Les quatre horodatages répétés, la régularité et les éventuelles valeurs aberrantes restent à analyser avant entraînement.

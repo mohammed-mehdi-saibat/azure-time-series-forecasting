@@ -68,7 +68,7 @@ Le script applique ensuite le template ADF reconstruit en mode incrémental : fa
 .\scripts\deploy.ps1 -SkipAdf
 ```
 
-Le nouveau template ADF et le script étendu sont préparés mais non testés dans Azure. Après réactivation, valider le template avant le déploiement et comparer les paramètres avec la configuration exportée d’origine.
+Le template ADF et le script étendu ont été validés et déployés avec succès le 27/11/2026 après réactivation. Le script ne déclenche pas automatiquement l’ingestion.
 
 ### 3.5. Vérification finale
 
@@ -98,11 +98,11 @@ Résultats attendus : HNS `true`, conteneurs `source` et `datalake`, blob `pjme-
 | Conteneurs source et datalake | Création conditionnelle Azure CLI |
 | CSV original | Chargement conditionnel depuis le fichier local |
 | Intégrité du CSV | Comparaison SHA-256 local/Azure |
-| Configuration ADF | Template ARM autonome ; restauration à tester |
+| Configuration ADF | Template ARM autonome ; restauration testée le 27/11 |
 
 ## 5. Ressources à intégrer progressivement
 
-- Données ingérées dans `datalake/raw/YYYY/MM/DD/`.
+- Relance automatique de l’ingestion si nécessaire (actuellement déclenchée séparément).
 - Azure Machine Learning Workspace, Compute Cluster, Datastore et Dataset.
 - Pipelines d'entraînement et d'inférence, modèle et résultats.
 
@@ -111,6 +111,7 @@ Résultats attendus : HNS `true`, conteneurs `source` et `datalake`, blob `pjme-
 | Symptôme | Action |
 |---|---|
 | Souscription désactivée ou groupe inaccessible | Vérifier auprès de l'administrateur ; ne pas contourner les permissions |
+| Script PowerShell téléchargé non signé | Vérifier `Get-ExecutionPolicy -List` ; si la politique le permet et après contrôle du fichier, `Unblock-File -LiteralPath ".\scripts\deploy.ps1"` ; ne pas contourner une politique administrateur |
 | `az` non reconnu | Vérifier `Get-Command az`, ouvrir un nouveau terminal et contrôler PATH |
 | Template introuvable ou illisible | Vérifier les chemins absolus et la validité JSON |
 | Erreur d'autorisation sur les blobs | Vérifier les rôles de données Entra ID et attendre leur propagation si récemment attribués |
@@ -122,8 +123,9 @@ Résultats attendus : HNS `true`, conteneurs `source` et `datalake`, blob `pjme-
 
 - 25/11/2026 : redéploiement manuel ARM réussi ; premier script testé sur le compte existant.
 - 26/11/2026 : script étendu testé sur le compte, les deux conteneurs et le blob existants ; vérification SHA-256 réussie.
-- Les branches automatiques de création des ressources et de chargement en cas d'absence restent à tester lors d'une restauration réelle.
-- 26/11/2026 : export ADF et préparation du template autonome ; validation et exécution de la restauration ADF non réalisées. Le script ne relance pas l’ingestion ni ne restaure Azure ML. Une réinitialisation complète du projet reste à tester.
+- 27/11/2026 : branches de création et de chargement testées avec succès après réinitialisation.
+- 26/11/2026 : export ADF et préparation du template autonome ; validation et exécution de la restauration ADF non réalisées. 
+- 27/11/2026 : restauration ADF réussie, connexion vérifiée, pipeline déclenché séparément avec succès et SHA-256 cible identique. Le script ne restaure pas encore Azure ML ; la reproductibilité complète du projet reste à démontrer.
 
 ## 8. Sauvegarde avant la réinitialisation
 
@@ -151,3 +153,44 @@ az storage blob list `
 ```
 
 Vérifier le chemin exact renvoyé, la taille et le contenu (SHA-256) avant de créer le Dataset Azure ML. Ne pas déclarer l’ingestion réussie sans résultat de Monitor et contrôle du fichier.
+
+### Exécution et suivi via Azure CLI
+
+```powershell
+$runId = az datafactory pipeline create-run `
+    --resource-group saibat-mohammed-mehdi `
+    --factory-name adf-consumption-forecast-saibat `
+    --name pl_pjme_ingestion --query runId --output tsv
+if ($LASTEXITCODE -ne 0 -or -not $runId) { throw "Échec du déclenchement." }
+
+az datafactory pipeline-run show `
+    --resource-group saibat-mohammed-mehdi `
+    --factory-name adf-consumption-forecast-saibat `
+    --run-id $runId --query status --output tsv
+```
+
+Répéter uniquement la commande de suivi jusqu’à `Succeeded`, `Failed` ou `Cancelled`. En cas d’échec, examiner le détail de l’exécution. Le 27/11, le statut final était `Succeeded`.
+
+### Contrôle SHA-256 du fichier ingéré
+
+Adapter `$blobPath` au chemin réellement observé dans le conteneur `datalake` après chaque exécution.
+
+```powershell
+$localFile = (Resolve-Path "data/raw/pjme-hourly-6951852bda3c4588058217-6b0301ed73529299939021.csv").Path
+$blobPath = "raw/2026/11/27/pjme-hourly.csv"
+$tempFile = Join-Path $env:TEMP "$([guid]::NewGuid()).csv"
+try {
+    az storage blob download `
+        --account-name stconsumptionforecast --container-name datalake `
+        --name $blobPath --file "$tempFile" --auth-mode login --output none
+    if ($LASTEXITCODE -ne 0) { throw "Échec du téléchargement." }
+    $localHash = (Get-FileHash -LiteralPath $localFile -Algorithm SHA256).Hash
+    $ingestedHash = (Get-FileHash -LiteralPath $tempFile -Algorithm SHA256).Hash
+    Write-Host "Local SHA256: $localHash"
+    Write-Host "Ingested SHA256: $ingestedHash"
+    if ($localHash -ne $ingestedHash) { throw "Empreintes différentes." }
+    Write-Host "INGESTION INTEGRITY VERIFIED"
+} finally {
+    if (Test-Path -LiteralPath $tempFile) { Remove-Item -LiteralPath $tempFile -Force }
+}
+```

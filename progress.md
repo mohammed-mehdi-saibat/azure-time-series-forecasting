@@ -38,7 +38,7 @@
 - [x] Documentation des commandes Azure CLI
 - [x] Documentation de la configuration du compte de stockage
 - [x] Sauvegarde des preuves de réalisation
-- [ ] Test de restauration après réinitialisation quotidienne
+- [x] Test de restauration après réinitialisation quotidienne
 - [x] Création du conteneur source
 - [x] Création du conteneur datalake
 - [x] Chargement du fichier CSV original
@@ -60,12 +60,12 @@
 - [x] Validation de la structure du fichier CSV
 - [x] Création du pipeline Copy Data
 - [x] Configuration dynamique du chemin /raw/YYYY/MM/DD/
-- [ ] Exécution du pipeline d'ingestion
-- [ ] Vérification de l'intégrité des données ingérées
-- [ ] Supervision de l'exécution du pipeline
+- [x] Exécution du pipeline d'ingestion
+- [x] Vérification de l'intégrité des données ingérées
+- [x] Supervision de l'exécution du pipeline
 - [x] Sauvegarde du pipeline
 - [x] Préparation du template ARM ADF sans clé statique et intégration au script
-- [ ] Validation et test de la restauration du pipeline
+- [x] Validation et test de la restauration du pipeline
 - [x] Documentation du processus d'ingestion
 
 ## Phase 3 — Azure Machine Learning
@@ -157,6 +157,8 @@
 | Taille du fichier | 4 070 265 octets |
 | Intégrité du fichier source | SHA-256 identique au fichier local |
 | Chemin d'ingestion configuré | datalake/raw/YYYY/MM/DD/pjme-hourly.csv (UTC) |
+| Fichier ingéré vérifié | datalake/raw/2026/11/27/pjme-hourly.csv |
+| Intégrité après ingestion | SHA-256 identique au fichier original |
 | Data Factory | adf-consumption-forecast-saibat |
 | Linked Service | ls_adls_gen2 (clé de compte ; RBAC restreint) |
 | Datasets ADF | ds_pjme_source / ds_pjme_raw (Binary) |
@@ -175,7 +177,7 @@
 | Données d'entraînement | 80 % |
 | Données de test | 20 % |
 
-Le compte de stockage, les conteneurs et le blob source sont disponibles et vérifiés lors du test du 26/11. La configuration ADF a été exportée avec les quatre objets attendus. L’exécution de l’ingestion et le contrôle du fichier cible ne sont pas confirmés. Azure ML reste à mettre en œuvre.
+Le 27/11, le stockage et les quatre objets ADF ont été restaurés automatiquement. La connexion, l’exécution du pipeline, le chemin daté et l’intégrité SHA-256 du fichier cible ont été vérifiés. Azure ML reste à mettre en œuvre.
 
 ---
 
@@ -299,7 +301,7 @@ Le redéploiement manuel du compte de stockage à partir du template ARM a réus
 - `docs/screenshots/11-adf-linked-service-created.png`
 - `docs/screenshots/12-adf-linked-service-connection-test.png`
 - `docs/screenshots/16-csv-structure-validation.png`
-- Vérifier les captures 13 à 15 et 17 à 19 : conserver les versions finales corrigées lorsqu’elles sont disponibles.
+- Conserver les captures 13 à 15 si elles montrent les configurations finales corrigées. Les captures 17 à 21 documentent les tests du 27/11.
 
 #### État à la clôture
 
@@ -313,6 +315,31 @@ Configuration ADF exportée ; succès de l’exécution du pipeline non confirm�
 4. Consulter les exécutions du pipeline ; déclencher une ingestion si aucune exécution réussie n’est disponible.
 5. Vérifier le chemin daté, la taille et l’empreinte SHA-256 du fichier ingéré.
 6. Créer l’environnement Azure Machine Learning et poursuivre l’entraînement.
+
+---
+
+### 27/11/2026 — Restauration et validation de l’ingestion
+
+- Après réactivation de la souscription, le script téléchargé a initialement été bloqué par la stratégie d’exécution PowerShell (PSSecurityException). Après résolution du blocage, `scripts/deploy.ps1` a été exécuté avec succès.
+- Validation et redéploiement ARM du compte ADLS Gen2, restauration des conteneurs, chargement du CSV source et contrôle SHA-256 réussi.
+- Validation et déploiement du template ADF reconstruit ; vérification du Linked Service, des deux datasets et du pipeline.
+- Test de connexion du Linked Service restauré réussi, avec authentification par clé de compte.
+- Exécution de `pl_pjme_ingestion` via Azure CLI : état final `Succeeded` (run ID : `3a4d4ba5-ea48-11f1-b72c-80c01e6ad5f0`).
+- Vérification du chemin `datalake/raw/2026/11/27/pjme-hourly.csv` et de la taille de 4 070 265 octets.
+- Téléchargement temporaire du fichier ingéré et comparaison SHA-256 avec le fichier original : empreintes identiques (`4EB2B16D42BF07EC41AB55CB842191594CB69452725A6D3C0991658A628FDE84`).
+- Les phases Infrastructure Azure et Ingestion des données sont terminées. La restauration automatique des configurations de stockage et ADF est testée ; l’exécution de l’ingestion reste une opération séparée. Azure ML et la reproductibilité complète du projet restent à réaliser.
+
+#### Preuves
+
+- `docs/screenshots/17-infrastructure-restoration-test.png`
+- `docs/screenshots/18-adf-restored-connection-test.png`
+- `docs/screenshots/19-adf-pipeline-run-success.png`
+- `docs/screenshots/20-adf-ingested-dataset.png`
+- `docs/screenshots/21-adf-ingestion-integrity.png`
+
+#### Prochaine étape
+
+Créer le workspace Azure Machine Learning, le datastore, le dataset et le cluster CPU conformément au cahier des charges, puis construire le pipeline d’entraînement.
 
 ---
 

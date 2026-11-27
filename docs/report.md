@@ -106,7 +106,7 @@ Le 25/11/2026, le script PowerShell a été exécuté sur l'environnement Azure 
 
 *Figure 6 — Test du script PowerShell de déploiement et de vérification.*
 
-La restauration automatique après une réinitialisation complète de l'environnement reste à valider.
+Au moment de ce premier test, la restauration automatique après réinitialisation restait à valider. Le test réussi du 27/11 est présenté en section 8.
 
 ### 2.5. Versionnement et traçabilité
 
@@ -313,16 +313,63 @@ Le choix Binary évite la sérialisation et la transformation du fichier pendant
 
 L’export ARM local contient les quatre objets attendus. Le paramètre d’authentification `ls_adls_gen2_accountKey` est déclaré `secureString`, sans valeur par défaut. L’archive d’origine est à conserver dans un emplacement privé hors du dépôt ; son contenu intégral n’a pas été vérifié.
 
-Un template autonome, `infrastructure/data-factory/template.json`, et ses paramètres sans secrets ont été préparés à partir de la configuration connue. Le template crée la factory et ses objets dépendants ; ARM récupère la clé actuelle avec `listKeys()` pendant le déploiement et la transmet au Linked Service sous forme `SecureString`. Aucun secret n’est renvoyé par les sorties du template. Le script `scripts/deploy.ps1` applique la configuration versionnée en mode incrémental après préparation du stockage. Ce template reconstruit doit être comparé à la configuration publiée et validé dans Azure ; il ne s’agit pas d’un export identique octet par octet.
+Un template autonome, `infrastructure/data-factory/template.json`, et ses paramètres sans secrets ont été préparés à partir de la configuration connue. Le template crée la factory et ses objets dépendants ; ARM récupère la clé actuelle avec `listKeys()` pendant le déploiement et la transmet au Linked Service sous forme `SecureString`. Aucun secret n’est renvoyé par les sorties du template. Le script `scripts/deploy.ps1` applique la configuration versionnée en mode incrémental après préparation du stockage. Ce template reconstruit ne constitue pas une copie exacte de l’export. Sa validation ARM, son déploiement et son fonctionnement ont été vérifiés le 27/11 ; voir section 8.
 
 ### 7.5. État des résultats
 
 - Création ADF et test du Linked Service : réussis.
 - Validation structurelle du CSV : réussie.
 - Configuration du pipeline : exportée.
-- Exécution réussie du pipeline : non confirmée.
-- Intégrité SHA-256 du fichier cible : à vérifier après ingestion.
-- Test du nouveau template et de la restauration automatique ADF : à réaliser.
+- Exécution réussie du pipeline : confirmée le 27/11.
+- Intégrité SHA-256 du fichier cible : vérifiée le 27/11.
+- Test du nouveau template et de la restauration automatique ADF : réussi le 27/11.
 - Azure Machine Learning, entraînement, évaluation et inférence : à réaliser.
 
 Références techniques : [format Binary](https://learn.microsoft.com/fr-fr/azure/data-factory/format-binary), [template ARM ADF](https://learn.microsoft.com/en-us/azure/data-factory/quickstart-create-data-factory-resource-manager-template), [fonctions ARM de ressources](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/template-functions-resource).
+
+## 8. Validation de la restauration et de l’ingestion — 27/11/2026
+
+### 8.1. Restauration après réinitialisation
+
+Après réactivation de la souscription, le script `scripts/deploy.ps1` a restauré le compte de stockage, les conteneurs et le CSV source. Les empreintes SHA-256 du fichier local et du blob source sont identiques. Le script a validé et déployé le template ARM ADF, puis vérifié les quatre objets attendus. Une erreur initiale de stratégie d’exécution PowerShell (script téléchargé non signé) a été résolue avant l’exécution. La restauration du stockage et d’ADF est ainsi validée en conditions réelles ; Azure ML n’est pas encore couvert.
+
+![Restauration automatique](screenshots/17-infrastructure-restoration-test.png)
+
+*Figure 17 — Restauration du stockage et de la configuration ADF.*
+
+### 8.2. Connexion et exécution du pipeline
+
+Le test de connexion du Linked Service restauré `ls_adls_gen2` a réussi. Le pipeline `pl_pjme_ingestion` a ensuite été déclenché séparément par `az datafactory pipeline create-run` et suivi avec `az datafactory pipeline-run show`. Son état final est `Succeeded`.
+
+![Connexion restaurée](screenshots/18-adf-restored-connection-test.png)
+
+*Figure 18 — Test de connexion après restauration.*
+
+![Exécution du pipeline](screenshots/19-adf-pipeline-run-success.png)
+
+*Figure 19 — Exécution ADF réussie.*
+
+### 8.3. Vérification du fichier ingéré
+
+| Contrôle | Résultat |
+|---|---|
+| Date d’ingestion UTC | 27/11/2026 |
+| Chemin cible | `datalake/raw/2026/11/27/pjme-hourly.csv` |
+| Taille source et cible | 4 070 265 octets |
+| Type MIME cible | `application/octet-stream` (copie Binary) |
+| Nombre de lignes du fichier original | 145 366 |
+| SHA-256 local / cible | Identique |
+
+![Fichier ingéré](screenshots/20-adf-ingested-dataset.png)
+
+*Figure 20 — Chemin daté et taille du fichier cible.*
+
+Une copie temporaire du blob cible a été téléchargée avec Azure CLI et comparée au fichier original par `Get-FileHash -Algorithm SHA256`. Empreinte commune :
+
+`4EB2B16D42BF07EC41AB55CB842191594CB69452725A6D3C0991658A628FDE84`
+
+![Contrôle SHA-256](screenshots/21-adf-ingestion-integrity.png)
+
+*Figure 21 — Vérification de l’intégrité du fichier ingéré.*
+
+Ces résultats démontrent que la copie a conservé le contenu du fichier original et que le partitionnement par date de déclenchement fonctionne. Ils ne démontrent pas encore la qualité métier de la série ni la performance d’un modèle prédictif. La prochaine étape est la configuration Azure ML, à partir du fichier brut vérifié.
