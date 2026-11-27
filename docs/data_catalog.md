@@ -14,7 +14,7 @@
 | Fichier local | `data/raw/pjme-hourly-6951852bda3c4588058217-6b0301ed73529299939021.csv` |
 | Nom du blob source | `pjme-hourly.csv` |
 | Taille vérifiée | 4 070 265 octets |
-| Type MIME | `text/csv` |
+| Type MIME | Source : `text/csv` ; cible : `application/octet-stream` (copie Binary) |
 | Origine | Jeu de données PJME fourni pour le projet ; URL d'origine et licence à confirmer |
 | Fréquence nominale | Horaire |
 | État | Source et fichier ingéré vérifiés ; exécution ADF réussie |
@@ -34,8 +34,8 @@ Les noms, le format des dates et la période couverte ont été validés par `sr
 |---|---|---|
 | Original local | `data/raw/` | Disponible |
 | Source cloud | `source/pjme-hourly.csv` | Disponible, vérifiée |
-| Zone brute ADLS Gen2 | `datalake/raw/YYYY/MM/DD/pjme-hourly.csv` | Ingestion réussie le 27/11 |
-| Dataset Azure ML | À définir après ingestion | Prévu |
+| Zone brute ADLS Gen2 | `datalake/raw/2026/11/27/pjme-hourly.csv` | Ingestion et SHA-256 vérifiés le 27/11 |
+| Dataset Azure ML | À créer à partir du fichier ingéré vérifié | Non enregistré |
 
 Compte de stockage : `stconsumptionforecast` (North Europe).
 
@@ -49,9 +49,9 @@ URI cible générique : `abfss://datalake@stconsumptionforecast.dfs.core.windows
 
 | Contrôle | Résultat / état |
 |---|---|
-| Présence du fichier local et du blob | Vérifiée le 26/11/2026 |
+| Présence du fichier local et du blob source | Vérifiée le 26/11 et après restauration le 27/11/2026 |
 | Taille locale et cloud | Identique : 4 070 265 octets |
-| Empreinte SHA-256 local/cloud | Identique, vérifiée le 26/11/2026 |
+| Empreinte SHA-256 local/source cloud | Identique, vérifiée les 26 et 27/11/2026 |
 | En-têtes et nombre de colonnes | Validés : Datetime, PJME_MW (2 colonnes) |
 | Nombre de lignes et période couverte | 145 366 lignes ; 2002-01-01 01:00:00 à 2018-08-03 00:00:00 |
 | Valeurs manquantes | 0 |
@@ -62,7 +62,7 @@ URI cible générique : `abfss://datalake@stconsumptionforecast.dfs.core.windows
 | Valeurs aberrantes | À analyser |
 | Intégrité après ingestion ADF | SHA-256 identique au fichier original, 27/11/2026 |
 
-Le script `scripts/deploy.ps1` télécharge une copie temporaire du blob source, compare les empreintes SHA-256 et supprime cette copie. Un résultat identique confirme avec une très forte confiance l'identité des contenus. Cela ne prouve pas la qualité métier ni la validité du schéma.
+Le script `scripts/deploy.ps1` télécharge une copie temporaire du blob source, compare les empreintes SHA-256 et supprime cette copie. Un résultat identique confirme avec une très forte confiance l'identité des contenus. Ce contrôle ne suffit pas à prouver la qualité métier ni la validité du schéma ; le schéma a fait l'objet d'une validation séparée réussie le 26/11.
 
 ## 5. Sécurité et gouvernance
 
@@ -70,7 +70,7 @@ Le script `scripts/deploy.ps1` télécharge une copie temporaire du blob source,
 - Authentification Microsoft Entra ID pour les opérations Azure CLI ; permissions de données nécessaires.
 - Chiffrement côté serveur confirmé lors du chargement du CSV.
 - Transfert sécurisé HTTPS et TLS 1.2 configurés dans le template du compte.
-- Linked Service ADF `ls_adls_gen2` configuré par clé de compte après refus RBAC ; connexion testée. Privilégier l’identité managée si autorisée. Le template reconstruit récupère la clé via ARM `listKeys()` sans valeur statique. Ne pas versionner l’export brut non audité.
+- Linked Service ADF `ls_adls_gen2` configuré par clé de compte après refus RBAC ; connexion testée le 26/11 et de nouveau après restauration le 27/11. Privilégier l’identité managée si autorisée. Le template reconstruit récupère la clé via ARM `listKeys()` sans valeur statique. Ne pas versionner l’export brut non audité.
 - Conservation d'une copie originale hors d'Azure pour la restauration quotidienne ; ne pas confondre cette sauvegarde avec la suppression réversible des blobs.
 - Les champs de référence décrivent des mesures électriques horodatées, sans identifiant direct de personne dans le schéma connu. La provenance, la licence, les métadonnées, la présence éventuelle de données personnelles et la conformité RGPD restent à examiner avant tout usage ou partage au-delà du projet.
 

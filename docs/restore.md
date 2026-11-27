@@ -1,5 +1,7 @@
 # Procédure de restauration de l'environnement Azure
 
+**État au 27/11/2026 :** la restauration du stockage et de la configuration ADF a été testée avec succès après réinitialisation. La connexion et l’ingestion déclenchée séparément ont également réussi, avec contrôle SHA-256 du fichier cible. La restauration d’Azure ML n’est pas encore intégrée.
+
 ## 1. Contexte
 
 L'environnement Azure pédagogique est soumis à une réinitialisation quotidienne à 17h30. Les configurations, les scripts de déploiement et les preuves sont conservés localement et versionnés sur GitHub. Les données originales doivent être conservées séparément hors d'Azure.
@@ -100,9 +102,9 @@ Résultats attendus : HNS `true`, conteneurs `source` et `datalake`, blob `pjme-
 | Intégrité du CSV | Comparaison SHA-256 local/Azure |
 | Configuration ADF | Template ARM autonome ; restauration testée le 27/11 |
 
-## 5. Ressources à intégrer progressivement
+## 5. Ressources et opérations non couvertes par le script
 
-- Relance automatique de l’ingestion si nécessaire (actuellement déclenchée séparément).
+- Exécution de l’ingestion : opération séparée par choix, documentée en section 9 et validée le 27/11.
 - Azure Machine Learning Workspace, Compute Cluster, Datastore et Dataset.
 - Pipelines d'entraînement et d'inférence, modèle et résultats.
 
@@ -123,8 +125,8 @@ Résultats attendus : HNS `true`, conteneurs `source` et `datalake`, blob `pjme-
 
 - 25/11/2026 : redéploiement manuel ARM réussi ; premier script testé sur le compte existant.
 - 26/11/2026 : script étendu testé sur le compte, les deux conteneurs et le blob existants ; vérification SHA-256 réussie.
+- 26/11/2026 : export ADF et préparation du template autonome ; sa validation était prévue pour le lendemain.
 - 27/11/2026 : branches de création et de chargement testées avec succès après réinitialisation.
-- 26/11/2026 : export ADF et préparation du template autonome ; validation et exécution de la restauration ADF non réalisées. 
 - 27/11/2026 : restauration ADF réussie, connexion vérifiée, pipeline déclenché séparément avec succès et SHA-256 cible identique. Le script ne restaure pas encore Azure ML ; la reproductibilité complète du projet reste à démontrer.
 
 ## 8. Sauvegarde avant la réinitialisation
@@ -133,7 +135,7 @@ Conserver une copie indépendante du CSV original, enregistrer les configuration
 
 ## 9. Vérification et reprise de l’ingestion ADF
 
-Conserver le ZIP d’export ADF original et ses JSON dans un dossier privé hors Git. Ne versionner que `infrastructure/data-factory/template.json` et `parameters.json` après contrôle. Le template reconstruit est autonome (factory incluse), contrairement à l’export inspecté qui liste uniquement les objets enfants. En cas de divergence, utiliser l’archive originale comme référence et corriger le template avant application.
+Conserver le ZIP d’export ADF original et ses JSON dans un dossier privé exclu de Git, avec une copie de sauvegarde indépendante hors du dépôt. Ne versionner que `infrastructure/data-factory/template.json` et `parameters.json` après contrôle. Le template reconstruit est autonome (factory incluse), contrairement à l’export inspecté qui liste uniquement les objets enfants. En cas de divergence, utiliser l’archive originale comme référence et corriger le template avant application.
 
 ```powershell
 $adfTemplate = (Resolve-Path "infrastructure/data-factory/template.json").Path

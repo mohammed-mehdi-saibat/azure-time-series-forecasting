@@ -1,5 +1,9 @@
 # Conception d'un pipeline de prévision de la consommation électrique sur Microsoft Azure
 
+**État d'avancement au 27/11/2026 — infrastructure et ingestion validées.**
+
+Le stockage ADLS Gen2 et la configuration Azure Data Factory ont été restaurés automatiquement après la réinitialisation. Le pipeline d'ingestion a été exécuté avec succès et le fichier cible a été vérifié par SHA-256. Le fichier brut `datalake/raw/2026/11/27/pjme-hourly.csv` est prêt pour Azure Machine Learning. La création du workspace, l’entraînement, l’évaluation et l’inférence restent à réaliser. Les sections relatives aux tests des 25 et 26 novembre conservent l'historique et renvoient aux résultats du 27 novembre.
+
 ## 1. Configuration de l'infrastructure Azure
 
 ### 1.1. Création du compte de stockage
@@ -133,10 +137,10 @@ L'accès à Azure Cost Management étant restreint par les permissions de la sou
 
 Le 26/11/2026, deux conteneurs ont été créés dans le compte ADLS Gen2 avec Azure CLI. Cette architecture sépare la source de données de la zone d'ingestion tout en évitant de créer un second compte de stockage.
 
-| Conteneur | Fonction | État au 26/11 |
+| Conteneur | Fonction | État vérifié au 27/11 |
 |---|---|---|
-| source | Simuler la source externe et conserver le CSV original | Créé ; CSV chargé |
-| datalake | Recevoir les données brutes ingérées par Azure Data Factory | Créé ; ingestion à réaliser |
+| source | Simuler la source externe et conserver le CSV original | Restauré ; CSV chargé et vérifié |
+| datalake | Recevoir les données brutes ingérées par Azure Data Factory | Restauré ; CSV ingéré et vérifié |
 
 Les conteneurs ont été créés sans activation de l'accès public et l'accès anonyme aux blobs est désactivé sur le compte. Les opérations de stockage sont effectuées avec l'authentification Microsoft Entra ID (`--auth-mode login`).
 
@@ -144,19 +148,19 @@ Les conteneurs ont été créés sans activation de l'accès public et l'accès 
 
 *Figure 7 — Vérification des conteneurs source et datalake avec Azure CLI.*
 
-### 4.2. Organisation prévue du Data Lake
+### 4.2. Organisation du Data Lake
 
 ```text
 stconsumptionforecast/
 ├── source/
-│   └── pjme-hourly.csv                 [disponible]
-└── datalake/                          [conteneur disponible]
-    └── raw/                           [prévu]
-        └── YYYY/MM/DD/
-            └── pjme-hourly.csv         [prévu]
+│   └── pjme-hourly.csv
+└── datalake/
+    └── raw/
+        └── 2026/11/27/
+            └── pjme-hourly.csv
 ```
 
-Azure Data Factory devra copier le fichier original vers la zone brute dans un répertoire correspondant à la date d'ingestion. Aucun chargement manuel n'a été réalisé dans `datalake` à cette étape. La création et l'alimentation du chemin daté seront effectuées par le pipeline ADF.
+Azure Data Factory copie le fichier original vers la zone brute selon le chemin dynamique `raw/YYYY/MM/DD/`, calculé à partir de la date UTC de déclenchement. Le chemin ci-dessus a été effectivement créé par le pipeline le 27/11, sans chargement manuel dans `datalake` (voir section 8).
 
 ### 4.3. Chargement du fichier CSV original
 
@@ -185,7 +189,7 @@ La taille identique des fichiers local et Azure constitue un premier contrôle, 
 
 Le script télécharge une copie temporaire du blob, calcule son empreinte SHA-256 ainsi que celle du fichier original avec `Get-FileHash`, compare les valeurs et supprime la copie temporaire. Le test du 26/11/2026 a retourné deux empreintes identiques et le message `Dataset integrity verified successfully.`
 
-Ce résultat fournit une preuve forte de l'identité des contenus du fichier local et du blob source. La validation du schéma, la qualité métier et l'intégrité des données après leur ingestion par ADF restent à vérifier.
+Ce résultat fournit une preuve forte de l'identité des contenus du fichier local et du blob source. La validation structurelle du CSV a ensuite réussi le 26/11 (section 7.2) et l'intégrité du fichier ingéré par ADF a été vérifiée le 27/11 (section 8.3). L'analyse de la qualité métier reste nécessaire avant l'entraînement.
 
 ## 5. Extension du script de restauration
 
@@ -213,8 +217,8 @@ Le script s'arrête en cas de configuration non conforme ou de divergence d'empr
 | Détection du conteneur datalake | Réussi |
 | Détection du blob source | Réussi |
 | Comparaison SHA-256 | Empreintes identiques |
-| Création automatique en l'absence des ressources | À tester |
-| Restauration complète après réinitialisation | À tester |
+| Création automatique en l'absence des ressources | Non testée le 26/11 ; réussie le 27/11 |
+| Restauration du stockage après réinitialisation | Non testée le 26/11 ; réussie le 27/11 |
 
 ![Test du script de stockage étendu](screenshots/09-storage-automation-test.png)
 
@@ -222,13 +226,13 @@ Le script s'arrête en cas de configuration non conforme ou de divergence d'empr
 
 ### 5.3. Limites et procédure de reprise
 
-Le script nécessite une souscription active, un groupe de ressources existant, les permissions de gestion et d'accès aux données, un nom de compte disponible si nécessaire et le CSV original conservé localement. Les branches de création et de chargement sont implémentées mais n'ont pas encore été exécutées automatiquement sur un environnement dépourvu des ressources lors du test présenté. Les opérations manuelles correspondantes ont réussi.
+Le script nécessite une souscription active, un groupe de ressources existant, les permissions de gestion et d'accès aux données, un nom de compte disponible si nécessaire et le CSV original conservé localement. Les branches de création et de chargement sont implémentées mais n'ont pas encore été exécutées automatiquement sur un environnement dépourvu des ressources lors du test présenté. Les opérations manuelles correspondantes avaient réussi. Le test automatique du stockage et d’ADF a ensuite réussi le 27/11 (section 8).
 
-À ce stade du test de stockage, la restauration ADF et des ressources Azure ML n’avait pas encore été mise en œuvre. La section 7 décrit la préparation ultérieure de la restauration ADF. Les étapes détaillées sont décrites dans [restore.md](restore.md).
+À ce stade du test de stockage, la restauration ADF et des ressources Azure ML n’avait pas encore été mise en œuvre. Les sections 7 et 8 décrivent respectivement la préparation puis la validation de la restauration ADF. Azure ML reste à intégrer. Les étapes détaillées sont décrites dans [restore.md](restore.md).
 
 ## 6. État du projet et gouvernance initiale
 
-Le stockage ADLS Gen2 et la source du pipeline sont préparés. Une première version du [catalogue de données](data_catalog.md) décrit le schéma attendu du PJME, ses emplacements, sa traçabilité et les premiers contrôles d'intégrité. L'authentification Entra ID, la désactivation de l'accès anonyme et le chiffrement contribuent à sécuriser le stockage, mais ne constituent pas à eux seuls une démonstration de conformité RGPD.
+Le stockage ADLS Gen2 et l'ingestion sont opérationnels au 27/11. Le [catalogue de données](data_catalog.md) décrit le schéma validé du PJME, ses emplacements, sa traçabilité et les contrôles d'intégrité. L'authentification Entra ID, la désactivation de l'accès anonyme et le chiffrement contribuent à sécuriser le stockage, mais ne constituent pas à eux seuls une démonstration de conformité RGPD.
 
 La section suivante présente la configuration ADF réalisée le 26/11/2026. Aucun résultat d’entraînement ni aucune métrique de prévision n’est encore disponible.
 
@@ -307,7 +311,7 @@ Expression transmise au paramètre de destination :
 
 Une première configuration a mélangé la source et la destination dans `Binary1`, provoquant une erreur de validation sur `folderPath`. La correction consiste à disposer de deux datasets distincts, avec chemin fixe pour la source et paramètre uniquement sur la destination. L’export ARM final confirme les deux noms attendus ainsi que le pipeline et le Linked Service.
 
-Le choix Binary évite la sérialisation et la transformation du fichier pendant la copie. La validation de structure est réalisée séparément. La copie ne doit pas supprimer le fichier source. Le chemin de destination prévu est `datalake/raw/YYYY/MM/DD/pjme-hourly.csv`. Une relance à la même date cible le même fichier ; l’historisation de plusieurs versions le même jour n’est pas mise en œuvre.
+Le choix Binary évite la sérialisation et la transformation du fichier pendant la copie. La validation de structure est réalisée séparément. La copie ne doit pas supprimer le fichier source. Le chemin de destination dynamique est `datalake/raw/YYYY/MM/DD/pjme-hourly.csv` ; son fonctionnement a été vérifié le 27/11. Une relance à la même date cible le même fichier ; l’historisation de plusieurs versions le même jour n’est pas mise en œuvre.
 
 ### 7.4. Sauvegarde et reproductibilité ADF
 

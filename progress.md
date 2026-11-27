@@ -11,6 +11,10 @@
 
 ---
 
+## État actuel — 27/11/2026, avant Azure ML
+
+Les phases Infrastructure Azure et Ingestion des données sont terminées (51 tâches sur 104, soit 49,04 % du suivi). La restauration automatique du stockage et de la configuration ADF, le test de connexion, l’exécution de l’ingestion et le contrôle SHA-256 cible ont réussi le 27/11. Le fichier vérifié se trouve dans `datalake/raw/2026/11/27/pjme-hourly.csv`. La prochaine étape est la création du workspace Azure ML. Les entrées datées ci-dessous conservent l’historique des travaux.
+
 ## Phase 1 — Infrastructure Azure
 
 - [x] Analyse du cahier des charges
@@ -272,7 +276,7 @@ Le 27/11, le stockage et les quatre objets ADF ont été restaurés automatiquem
 
 #### État de la reproductibilité
 
-Le redéploiement manuel du compte de stockage à partir du template ARM a réussi le 25/11. Le script étendu a réussi son test sur l'infrastructure existante le 26/11 et a vérifié l'intégrité du blob source. Il inclut des branches de création conditionnelle du compte et des conteneurs ainsi que de chargement du CSV ; leur exécution automatique en l'absence des ressources n'a pas encore été testée. La restauration exige une souscription active, un groupe de ressources accessible, les permissions nécessaires et une copie locale du CSV.
+Le redéploiement manuel du compte de stockage à partir du template ARM a réussi le 25/11. Le script étendu a réussi son test sur l'infrastructure existante le 26/11 et a vérifié l'intégrité du blob source. Il inclut des branches de création conditionnelle du compte et des conteneurs ainsi que de chargement du CSV ; leur exécution automatique en l'absence des ressources n'avait pas encore été testée le 26/11. Ce test a réussi le 27/11 (voir l’entrée correspondante). La restauration exige une souscription active, un groupe de ressources accessible, les permissions nécessaires et une copie locale du CSV.
 
 ### 26/11/2026 — Configuration de l’ingestion ADF et préparation de la restauration
 
@@ -285,7 +289,7 @@ Le redéploiement manuel du compte de stockage à partir du template ARM a réus
 - Validation locale de la structure avec `src/validation.py` : 145 366 lignes, colonnes `Datetime`, `PJME_MW`, aucune ligne malformée ni valeur manquante, date ou valeur numérique invalide ; quatre occurrences supplémentaires d’horodatages répétés. Période : 2002-01-01 01:00:00 à 2018-08-03 00:00:00.
 - Configuration de `pl_pjme_ingestion` et de l’activité `copy_pjme_to_raw`, avec répertoire dynamique UTC `raw/YYYY/MM/DD` et préservation du fichier source.
 - Export ARM de la factory. Inspection locale : présence du Linked Service, des deux datasets et du pipeline. Le paramètre `ls_adls_gen2_accountKey` est de type `secureString`, sans valeur par défaut. Le contenu intégral de l’export n’a pas été audité pour les secrets.
-- Préparation d’un template ARM autonome recréé à partir de la configuration connue, avec récupération de la clé via `listKeys()` pendant le déploiement. Il ne constitue pas une copie exacte de l’export ; conserver l’archive d’origine séparément. Extension du script de restauration, à valider sur Azure.
+- Préparation d’un template ARM autonome recréé à partir de la configuration connue, avec récupération de la clé via `listKeys()` pendant le déploiement. Il ne constitue pas une copie exacte de l’export ; conserver l’archive d’origine séparément. Extension du script de restauration, dont la validation Azure a réussi le 27/11.
 
 #### Difficultés et solutions
 
@@ -303,11 +307,11 @@ Le redéploiement manuel du compte de stockage à partir du template ARM a réus
 - `docs/screenshots/16-csv-structure-validation.png`
 - Conserver les captures 13 à 15 si elles montrent les configurations finales corrigées. Les captures 17 à 21 documentent les tests du 27/11.
 
-#### État à la clôture
+#### État à la clôture du 26/11
 
-Configuration ADF exportée ; succès de l’exécution du pipeline non confirmé. La restauration ADF automatisée est préparée mais non validée en conditions réelles. Aucun modèle n’est encore entraîné.
+Le 26/11, la configuration ADF était exportée, mais l’exécution du pipeline et la restauration automatisée n’étaient pas encore confirmées. Ces deux vérifications ont réussi le 27/11 (voir l’entrée suivante). Aucun modèle n’était encore entraîné.
 
-#### Prochaines étapes
+#### Étapes prévues à la clôture du 26/11 (historique)
 
 1. Conserver les exports d’origine hors du dépôt et publier les fichiers sans secrets.
 2. Après réactivation, valider puis déployer la configuration de restauration si nécessaire.

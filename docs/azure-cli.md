@@ -1,6 +1,6 @@
 # Référence des commandes Azure CLI
 
-Commandes utilisées ou prévues pour le projet Azure Time Series Forecasting. Les exemples multilignes sont destinés à Windows PowerShell (` en fin de ligne). Sous Bash, utiliser `\` à la place du caractère de continuation PowerShell et adapter les chemins et les variables.
+Référence actualisée le 27/11/2026 après validation de la restauration et de l’ingestion ADF. Les exemples multilignes sont destinés à Windows PowerShell (accent grave en fin de ligne). Sous Bash, utiliser la barre oblique inverse `\` à la place du caractère de continuation PowerShell et adapter les chemins et les variables.
 
 ## 1. Authentification et souscription
 
@@ -157,6 +157,7 @@ try {
 
 ## 8. Problèmes rencontrés
 
+- Blocage du script PowerShell téléchargé le 27/11 (`PSSecurityException`) : vérifier `Get-ExecutionPolicy -List` ; si la politique l’autorise et après vérification du fichier, utiliser `Unblock-File -LiteralPath ".\scripts\deploy.ps1"`. Ne pas contourner les politiques de l’administrateur.
 - Variable PATH non actualisée dans PowerShell : rouvrir le terminal et vérifier `Get-Command az`.
 - Erreur de lecture du template : vérification du JSON avec `ConvertFrom-Json`, puis réussite avec les chemins absolus ; cause exacte non isolée.
 - Interprétation des parenthèses JMESPath par le lanceur Windows : utilisation de PowerShell pour compter les conteneurs.
@@ -218,7 +219,7 @@ az deployment group validate `
     --template-file "$adfTemplate" --parameters "@$adfParameters" --output none
 ```
 
-Le script `deploy.ps1` valide et applique ensuite le template en mode incrémental. Utiliser `-SkipAdf` pour restaurer seulement le stockage sans modifier ADF. Le script ne déclenche pas le pipeline.
+Le script `deploy.ps1` valide et applique ensuite le template en mode incrémental. Utiliser `-SkipAdf` pour restaurer seulement le stockage sans modifier ADF. Le script ne déclenche pas le pipeline. La restauration de la configuration ADF puis l’exécution distincte du pipeline ont réussi le 27/11.
 
 ## 13. Validation CSV et vérification de l’ingestion
 
