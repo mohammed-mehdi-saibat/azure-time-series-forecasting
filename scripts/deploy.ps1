@@ -1,4 +1,5 @@
-param([switch]$SkipAdf)
+param([switch]$SkipAdf, [switch]$IncludeMl)
+if ($SkipAdf -and $IncludeMl) { throw "Use -IncludeMl without -SkipAdf." }
 $ErrorActionPreference = "Stop"
 
 # Azure configuration
@@ -140,3 +141,8 @@ foreach ($child in @("linkedservices/ls_adls_gen2", "datasets/ds_pjme_source", "
     Write-Host "ADF resource verified: $child" -ForegroundColor Green
 }
 Write-Host "ADF configuration restored. Test the connection and execute ingestion separately." -ForegroundColor Green
+
+# Optional ML provisioning: never launches training, never touches an existing cluster.
+if ($IncludeMl) {
+    & (Join-Path $PSScriptRoot "restore-ml.ps1")
+}

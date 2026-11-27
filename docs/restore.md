@@ -1,6 +1,6 @@
 # Procédure de restauration de l'environnement Azure
 
-**État au 27/11/2026 :** la restauration du stockage et de la configuration ADF a été testée avec succès après réinitialisation. La connexion et l’ingestion déclenchée séparément ont également réussi, avec contrôle SHA-256 du fichier cible. La restauration d’Azure ML n’est pas encore intégrée.
+**État au 27/11/2026 :** la restauration du stockage et de la configuration ADF a été testée avec succès après réinitialisation. La connexion et l’ingestion déclenchée séparément ont également réussi, avec contrôle SHA-256 du fichier cible. Une extension optionnelle pour le workspace et le cluster est fournie, mais reste à tester ; les autres éléments Azure ML se restaurent manuellement.
 
 ## 1. Contexte
 
@@ -196,3 +196,15 @@ try {
     if (Test-Path -LiteralPath $tempFile) { Remove-Item -LiteralPath $tempFile -Force }
 }
 ```
+
+## 10. Restauration Azure ML (extension non testée)
+
+Ne pas relancer le déploiement pendant un job actif. Après réinitialisation, installer l'extension `az extension add --name ml` si nécessaire, puis exécuter `./scripts/deploy.ps1 -IncludeMl` depuis la racine. Sans option, le script conserve le comportement stockage + ADF déjà testé. L'option crée le workspace et le cluster seulement s'ils sont absents et vérifie leurs paramètres. Ne lance aucun entraînement.
+
+1. Exécuter ADF séparément et vérifier le chemin daté réel et le SHA-256 cible (section 9).
+2. Dans Studio, recréer `ds_pjme_datalake` (Azure Blob Storage, `stconsumptionforecast`, conteneur `datalake`, clé de compte autorisée). Ne jamais afficher, versionner ou exporter la clé. Récupération via `az storage account keys list --account-name stconsumptionforecast --resource-group saibat-mohammed-mehdi --query "[0].value" -o tsv | Set-Clipboard` ; coller dans Studio puis `Set-Clipboard -Value ""`.
+3. Créer `pjme_hourly_dataset` en Tabular v1 depuis ce datastore. Sélectionner le fichier de la date d'ingestion réelle (27/11/2026 pour le test documenté), CSV délimité par virgules, UTF-8, mêmes en-têtes, aucun saut de ligne, inclure Datetime (format `%Y-%m-%d %H:%M:%S`) et PJME_MW (Decimal), exclure Path. Ne pas désactiver la validation.
+4. Reconstituer Classic prebuilt dans Designer avec `pipelines/training/pipeline-spec.json` et `src/feature_engineering.py`. Valider, choisir `cpu-cluster`, soumettre et contrôler les résultats. Les exports CLI ne constituent pas une définition Designer portable garantie.
+5. Le script `scripts/backup-ml.ps1` permet de sauvegarder les métadonnées dans un dossier privé voisin du dépôt. Vérifier les fichiers non vides et les garder hors Git. Télécharger les résultats et artefacts du modèle séparément une fois disponibles.
+
+Le quota régional peut empêcher l'allocation d'un nœud malgré un provisionnement réussi. Ne pas modifier les ressources d'autres étudiants. La restauration complète et l'inférence restent à valider.

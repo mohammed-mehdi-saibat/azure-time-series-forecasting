@@ -105,4 +105,20 @@ URI : `abfss://datalake@stconsumptionforecast.dfs.core.windows.net/raw/2026/11/2
 
 Preuves : [restauration](screenshots/17-infrastructure-restoration-test.png), [connexion](screenshots/18-adf-restored-connection-test.png), [exécution](screenshots/19-adf-pipeline-run-success.png), [blob cible](screenshots/20-adf-ingested-dataset.png), [intégrité](screenshots/21-adf-ingestion-integrity.png).
 
-Le fichier cible est prêt à être référencé par Azure ML. Les quatre horodatages répétés, la régularité et les éventuelles valeurs aberrantes restent à analyser avant entraînement.
+Le fichier cible a été référencé par Azure ML le 27/11. Les quatre horodatages répétés, la régularité et les éventuelles valeurs aberrantes restent à analyser avant entraînement.
+
+## 8. Dataset Azure ML enregistré
+
+| Propriété | Valeur |
+|---|---|
+| Datastore | ds_pjme_datalake (Azure Blob Storage, conteneur datalake) |
+| Dataset | pjme_hourly_dataset, version 1, Tabular v1 |
+| Chemin | raw/2026/11/27/pjme-hourly.csv |
+| Taille | 4 070 265 octets (environ 3,882 MiB) |
+| Parsing | CSV UTF-8, virgules, en-têtes, aucun saut |
+| Schéma | Datetime (Date), PJME_MW (Decimal), Path exclu |
+| Variables dérivées configurées | Hour, Daysofweek, Month, Quarter, Year, Dayofyear |
+| Cible | PJME_MW (MW) |
+| Évaluation prévue | 80/20 temporel, MAE, RMSE, R² |
+
+La création du dataset a été vérifiée dans Studio. L'exécution des transformations et la frontière temporelle doivent encore être validées. Les métriques ne sont pas disponibles au dernier contrôle. Les données d'origine restent intactes dans la zone brute.

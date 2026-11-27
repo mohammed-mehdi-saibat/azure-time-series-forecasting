@@ -275,3 +275,23 @@ try {
 ## 14. Stratégie d’exécution PowerShell
 
 `Get-ExecutionPolicy -List` permet de diagnostiquer un blocage de script. Si le fichier téléchargé a été vérifié et que la politique l’autorise, `Unblock-File -LiteralPath ".\scripts\deploy.ps1"` retire son marquage Internet sans modifier la stratégie d’exécution. Ne pas contourner une stratégie imposée par l’administrateur.
+
+## 15. Azure Machine Learning (CLI v2)
+
+```powershell
+$rg = "saibat-mohammed-mehdi"
+$ws = "ml-consumption-forecast-saibat"
+$jobId = "882c6469-6219-41f2-93f0-d716ae4034ee"
+az extension add --name ml
+az ml workspace create --name $ws -g $rg --location northeurope
+az ml workspace show --name $ws -g $rg -o table
+az ml compute create --name cpu-cluster --type amlcompute --size Standard_DS11_v2 --min-instances 0 --max-instances 1 --idle-time-before-scale-down 120 --tier dedicated -g $rg -w $ws
+az ml compute show --name cpu-cluster -g $rg -w $ws -o json
+az ml compute list-nodes --name cpu-cluster -g $rg -w $ws -o table
+az ml job show --name $jobId -g $rg -w $ws --query status -o tsv
+az ml job list --parent-job-name $jobId -g $rg -w $ws --query "[].{Component:display_name,Status:status}" -o table
+```
+
+Les commandes de création ne doivent être utilisées que si les ressources sont absentes. Un job `Queued` attend des ressources ; vérifier le quota et l'état des nœuds. Le dataset Tabular v1 et le graphe Classic prebuilt sont configurés via Studio. `scripts/backup-ml.ps1` conserve les métadonnées privées ; `scripts/deploy.ps1 -IncludeMl` restaure optionnellement le workspace et le cluster (non testé). Aucun secret ne doit être publié.
+
+Références : [Workspace CLI](https://learn.microsoft.com/cli/azure/ml/workspace), [Compute CLI](https://learn.microsoft.com/cli/azure/ml/compute), [Jobs CLI](https://learn.microsoft.com/cli/azure/ml/job), [Designer](https://learn.microsoft.com/azure/machine-learning/concept-designer).

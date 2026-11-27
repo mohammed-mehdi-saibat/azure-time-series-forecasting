@@ -15,10 +15,7 @@ credentials.json
 secrets.json
 
 # Local datasets and model artifacts
-data/**/*.csv
-models/*
-
-# Private Azure configuration backups
+data/**/*
 /data-factory-private-backup-folder/
 
 # Azure deployment records

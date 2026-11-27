@@ -1,0 +1,74 @@
+{
+  "format": "Documentation de reconstruction manuelle, non exécutable",
+  "designer": "Classic prebuilt",
+  "draft_name": "pl_pjme_forecasting",
+  "experiment": "pjme-forecasting",
+  "job_display_name": "pjme_training_v2",
+  "job_id": "882c6469-6219-41f2-93f0-d716ae4034ee",
+  "status": "Running / Edit Metadata queued, dernier contrôle",
+  "compute": "cpu-cluster",
+  "dataset": "pjme_hourly_dataset:1",
+  "nodes": {
+    "summarize_data": {
+      "input": "dataset"
+    },
+    "clean_missing_data": {
+      "input": "dataset",
+      "columns": "all",
+      "min_ratio": 0,
+      "max_ratio": 1,
+      "mode": "Remove entire row"
+    },
+    "remove_duplicate_rows": {
+      "input": "clean_missing_data.cleaned_dataset",
+      "columns": "all"
+    },
+    "edit_metadata": {
+      "input": "remove_duplicate_rows",
+      "column": "Datetime",
+      "data_type": "DateTime"
+    },
+    "execute_python_script": {
+      "input": "edit_metadata",
+      "script": "src/feature_engineering.py"
+    },
+    "select_columns": {
+      "input": "execute_python_script.result1",
+      "columns": [
+        "Hour",
+        "Daysofweek",
+        "Month",
+        "Quarter",
+        "Year",
+        "Dayofyear",
+        "PJME_MW"
+      ]
+    },
+    "split_data": {
+      "input": "select_columns",
+      "fraction": 0.8,
+      "randomized": false,
+      "stratified": false
+    },
+    "boosted_decision_tree_regression": {
+      "parameters": "defaults (à confirmer dans le job)"
+    },
+    "train_model": {
+      "model": "boosted_decision_tree_regression",
+      "dataset": "split_data.left",
+      "label": "PJME_MW"
+    },
+    "score_model": {
+      "model": "train_model",
+      "dataset": "split_data.right"
+    },
+    "evaluate_model": {
+      "input": "score_model"
+    }
+  },
+  "limitations": [
+    "Vérifier paramètres exacts dans le job sauvegardé.",
+    "Vérifier le tri, les bornes temporelles et les horodatages répétés avant de conclure.",
+    "Aucune métrique confirmée ; modèle et inférence non validés."
+  ]
+}

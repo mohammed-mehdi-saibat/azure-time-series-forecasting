@@ -11,9 +11,9 @@
 
 ---
 
-## État actuel — 27/11/2026, avant Azure ML
+## État actuel — 27/11/2026, pipeline Azure ML soumis
 
-Les phases Infrastructure Azure et Ingestion des données sont terminées (51 tâches sur 104, soit 49,04 % du suivi). La restauration automatique du stockage et de la configuration ADF, le test de connexion, l’exécution de l’ingestion et le contrôle SHA-256 cible ont réussi le 27/11. Le fichier vérifié se trouve dans `datalake/raw/2026/11/27/pjme-hourly.csv`. La prochaine étape est la création du workspace Azure ML. Les entrées datées ci-dessous conservent l’historique des travaux.
+Les phases Infrastructure Azure et Ingestion sont terminées. Le workspace, le datastore, le dataset Tabular v1 et le cluster CPU sont créés. Le pipeline corrigé est soumis ; l'entraînement est en attente de capacité CPU régionale. Les sauvegardes brutes, la restauration ML, les métriques, le modèle et l'inférence restent à confirmer. Les entrées datées conservent l'historique.
 
 ## Phase 1 — Infrastructure Azure
 
@@ -74,28 +74,28 @@ Les phases Infrastructure Azure et Ingestion des données sont terminées (51 t�
 
 ## Phase 3 — Azure Machine Learning
 
-- [ ] Création du workspace Azure ML
-- [ ] Configuration du Datastore
-- [ ] Création du Compute Cluster
-- [ ] Vérification du type de compute CPU
-- [ ] Vérification de la machine Standard_DS11_v2
-- [ ] Configuration du nombre minimum de nœuds à 0
-- [ ] Configuration du nombre maximum de nœuds à 1
-- [ ] Vérification de l'autoscaling
-- [ ] Enregistrement du Dataset
+- [x] Création du workspace Azure ML
+- [x] Configuration du Datastore
+- [x] Création du Compute Cluster
+- [x] Vérification du type de compute CPU
+- [x] Vérification de la machine Standard_DS11_v2
+- [x] Configuration du nombre minimum de nœuds à 0
+- [x] Configuration du nombre maximum de nœuds à 1
+- [x] Vérification de l'autoscaling
+- [x] Enregistrement du Dataset
 - [ ] Sauvegarde des configurations Azure ML
-- [ ] Documentation de l'environnement Azure ML
+- [x] Documentation de l'environnement Azure ML
 
 ## Phase 4 — Pipeline Machine Learning
 
-- [ ] Création du pipeline dans Azure ML Designer
-- [ ] Analyse descriptive — Summarize Data
-- [ ] Traitement des valeurs manquantes — Clean Missing Data
-- [ ] Traitement des doublons — Remove Duplicate Rows
+- [x] Création du pipeline dans Azure ML Designer
+- [x] Analyse descriptive — Summarize Data
+- [x] Traitement des valeurs manquantes — Clean Missing Data
+- [x] Traitement des doublons — Remove Duplicate Rows
 - [ ] Correction des types de données — Edit Metadata
 - [ ] Feature engineering — Execute Python Script
 - [ ] Extraction de la variable Hour
-- [ ] Extraction de la variable Dayofweek
+- [ ] Extraction de la variable Daysofweek
 - [ ] Extraction de la variable Month
 - [ ] Extraction de la variable Quarter
 - [ ] Extraction de la variable Year
@@ -103,13 +103,13 @@ Les phases Infrastructure Azure et Ingestion des données sont terminées (51 t�
 - [ ] Sélection des variables — Select Columns in Dataset
 - [ ] Tri chronologique des observations
 - [ ] Split temporel 80/20 — Split Data
-- [ ] Sélection de l'algorithme de régression
+- [x] Sélection de l'algorithme de régression
 - [ ] Entraînement du modèle — Train Model
 - [ ] Prédiction sur les données de test — Score Model
 - [ ] Évaluation du modèle — Evaluate Model
 - [ ] Analyse et interprétation des métriques
 - [ ] Sauvegarde des configurations et des résultats
-- [ ] Documentation du pipeline Machine Learning
+- [x] Documentation du pipeline Machine Learning
 
 ## Phase 5 — Modèle et inférence
 
@@ -181,7 +181,7 @@ Les phases Infrastructure Azure et Ingestion des données sont terminées (51 t�
 | Données d'entraînement | 80 % |
 | Données de test | 20 % |
 
-Le 27/11, le stockage et les quatre objets ADF ont été restaurés automatiquement. La connexion, l’exécution du pipeline, le chemin daté et l’intégrité SHA-256 du fichier cible ont été vérifiés. Azure ML reste à mettre en œuvre.
+Le 27/11, le stockage et les quatre objets ADF ont été restaurés automatiquement. La connexion, l’exécution du pipeline, le chemin daté et l’intégrité SHA-256 du fichier cible ont été vérifiés. Azure ML est décrit dans le point de situation suivant.
 
 ---
 
@@ -344,6 +344,35 @@ Le 26/11, la configuration ADF était exportée, mais l’exécution du pipeline
 #### Prochaine étape
 
 Créer le workspace Azure Machine Learning, le datastore, le dataset et le cluster CPU conformément au cahier des charges, puis construire le pipeline d’entraînement.
+
+---
+
+
+## Azure ML — point de situation du 27/11/2026 (avant résultats)
+
+### Infrastructure vérifiée
+
+| Élément | Configuration / preuve |
+|---|---|
+| Workspace | `ml-consumption-forecast-saibat`, North Europe, provisionnement Succeeded |
+| Services associés | Stockage de workspace, Key Vault, Application Insights, Log Analytics |
+| Datastore | `ds_pjme_datalake`, Azure Blob Storage, `stconsumptionforecast/datalake`, clé de compte non versionnée |
+| Dataset | `pjme_hourly_dataset`, version 1, Tabular (API v1), fichier brut daté du 27/11 |
+| Compute | `cpu-cluster`, Standard_DS11_v2, CPU 2 vCPU / 14 Go, Dedicated, 0–1 nœud, délai 120 s |
+
+### Pipeline Designer
+
+Le pipeline Classic prebuilt `pl_pjme_forecasting` est configuré et soumis. Une branche indépendante `Summarize Data` produit les statistiques. La branche principale applique `Clean Missing Data` (suppression des lignes incomplètes, aucune valeur manquante détectée dans le CSV), `Remove Duplicate Rows` (toutes les colonnes), `Edit Metadata` (Datetime), `Execute Python Script` (tri chronologique et six variables calendaires), `Select Columns in Dataset` (Hour, Daysofweek, Month, Quarter, Year, Dayofyear, PJME_MW), puis `Split Data` (80/20 sans randomisation, configuration à vérifier dans le job). `Boosted Decision Tree Regression` alimente `Train Model` avec `PJME_MW` comme cible ; `Score Model` utilise la seconde partition ; `Evaluate Model` reçoit les prédictions. Le code Python est conservé dans `src/feature_engineering.py`.
+
+Les quatre horodatages répétés ne sont pas nécessairement des lignes identiques ; il faut vérifier la frontière des partitions et la régularité temporelle. Les variables calendaires sont disponibles à l'avance : le modèle est une régression temporelle à partir du calendrier, pas un modèle autorégressif.
+
+### Exécution et limites
+
+Expérience `pjme-forecasting`, job `pjme_training_v2` (`882c6469-6219-41f2-93f0-d716ae4034ee`). Le dernier contrôle confirme quatre composants terminés : Summarize Data, Clean Missing Data, Remove Duplicate Rows et initialisation de Boosted Decision Tree Regression. Edit Metadata est en attente d'allocation ; le quota régional Dedicated est de 20 vCPU, 19 utilisés, 2 requis. L'entraînement, les prédictions et l'évaluation ne sont pas confirmés. Aucune métrique, aucun modèle enregistré ni service d'inférence validé ne sont déclarés. Le cluster respecte la configuration demandée mais n'a aucun nœud alloué au dernier contrôle.
+
+### Reproductibilité
+
+Le stockage et ADF sont restaurables par le script déjà testé. `scripts/deploy.ps1 -IncludeMl` ajoute une restauration optionnelle du workspace et du cluster ; cette extension n'a pas été testée sur Azure. Le datastore, le dataset v1 et le graphe Designer restent à reconstruire via Studio si les ressources disparaissent. Les fichiers `infrastructure/machine-learning/configuration.json` et `pipelines/training/pipeline-spec.json` documentent les paramètres, sans constituer des templates déployables. Les exports bruts doivent rester privés hors du dépôt.
 
 ---
 

@@ -1,0 +1,34 @@
+{
+  "workspace": "ml-consumption-forecast-saibat",
+  "resource_group": "saibat-mohammed-mehdi",
+  "region": "northeurope",
+  "compute": {
+    "name": "cpu-cluster",
+    "type": "amlcompute",
+    "size": "Standard_DS11_v2",
+    "tier": "dedicated",
+    "min_instances": 0,
+    "max_instances": 1,
+    "idle_time_before_scale_down": 120
+  },
+  "datastore": {
+    "name": "ds_pjme_datalake",
+    "type": "azure_blob",
+    "account_name": "stconsumptionforecast",
+    "container_name": "datalake",
+    "authentication": "account_key (secret non versionné)"
+  },
+  "dataset": {
+    "name": "pjme_hourly_dataset",
+    "version": 1,
+    "type": "Tabular (v1)",
+    "path": "raw/2026/11/27/pjme-hourly.csv",
+    "delimiter": ",",
+    "encoding": "UTF-8",
+    "columns": {
+      "Datetime": "DateTime",
+      "PJME_MW": "Decimal"
+    }
+  },
+  "status": "Création vérifiée le 27/11 ; restauration ML non testée ; allocation CPU bloquée par quota lors de la deuxième tentative."
+}

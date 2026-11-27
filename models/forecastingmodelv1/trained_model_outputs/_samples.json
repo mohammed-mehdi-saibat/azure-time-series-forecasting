@@ -1,0 +1,29 @@
+[
+  {
+    "PJME_MW": 30393.0,
+    "Hour": 1.0,
+    "Daysofweek": 1.0,
+    "Month": 1.0,
+    "Quarter": 1.0,
+    "Year": 2002.0,
+    "Dayofyear": 1.0
+  },
+  {
+    "PJME_MW": 29265.0,
+    "Hour": 2.0,
+    "Daysofweek": 1.0,
+    "Month": 1.0,
+    "Quarter": 1.0,
+    "Year": 2002.0,
+    "Dayofyear": 1.0
+  },
+  {
+    "PJME_MW": 28357.0,
+    "Hour": 3.0,
+    "Daysofweek": 1.0,
+    "Month": 1.0,
+    "Quarter": 1.0,
+    "Year": 2002.0,
+    "Dayofyear": 1.0
+  }
+]

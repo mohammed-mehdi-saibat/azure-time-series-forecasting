@@ -1,0 +1,3 @@
+# Inférence en temps réel — procédure prévue
+
+À réaliser uniquement après un entraînement réussi : relever les métriques de Evaluate Model, enregistrer la sortie de Train Model sous `forecastingmodelv1`, puis créer le pipeline d'inférence depuis le pipeline entraîné (option disponible dans Designer selon le type de job). Vérifier que les entrées sont transformées en six variables calendaires identiques à l'entraînement et que PJME_MW n'est pas exigé pour prédire. Tester la réponse sur un horodatage et conserver le résultat. Si un endpoint est demandé, vérifier les quotas et la configuration avant déploiement. Aucun modèle ni endpoint n'est confirmé à ce stade.
