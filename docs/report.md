@@ -289,7 +289,7 @@ Les horodatages répétés devront être étudiés lors du prétraitement, notam
 
 ![Validation du CSV](screenshots/16-csv-structure-validation.png)
 
-*Figure 16 — Résultat de la validation locale du CSV.*
+*Figure 13 — Résultat de la validation locale du CSV.*
 
 ### 7.3. Datasets et pipeline
 
@@ -327,7 +327,7 @@ Un template autonome, `infrastructure/data-factory/template.json`, et ses param�
 - Exécution réussie du pipeline : confirmée le 27/11.
 - Intégrité SHA-256 du fichier cible : vérifiée le 27/11.
 - Test du nouveau template et de la restauration automatique ADF : réussi le 27/11.
-- Azure Machine Learning, entraînement, évaluation et inférence : à réaliser.
+- Azure Machine Learning, entraînement et évaluation : validés le 27/11/2026 (voir section 9). Inférence en temps réel : à valider.
 
 Références techniques : [format Binary](https://learn.microsoft.com/fr-fr/azure/data-factory/format-binary), [template ARM ADF](https://learn.microsoft.com/en-us/azure/data-factory/quickstart-create-data-factory-resource-manager-template), [fonctions ARM de ressources](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/template-functions-resource).
 
@@ -339,7 +339,7 @@ Après réactivation de la souscription, le script `scripts/deploy.ps1` a restau
 
 ![Restauration automatique](screenshots/17-infrastructure-restoration-test.png)
 
-*Figure 17 — Restauration du stockage et de la configuration ADF.*
+*Figure 14 — Restauration du stockage et de la configuration ADF.*
 
 ### 8.2. Connexion et exécution du pipeline
 
@@ -347,11 +347,11 @@ Le test de connexion du Linked Service restauré `ls_adls_gen2` a réussi. Le pi
 
 ![Connexion restaurée](screenshots/18-adf-restored-connection-test.png)
 
-*Figure 18 — Test de connexion après restauration.*
+*Figure 15 — Test de connexion après restauration.*
 
 ![Exécution du pipeline](screenshots/19-adf-pipeline-run-success.png)
 
-*Figure 19 — Exécution ADF réussie.*
+*Figure 16 — Exécution ADF réussie.*
 
 ### 8.3. Vérification du fichier ingéré
 
@@ -366,7 +366,7 @@ Le test de connexion du Linked Service restauré `ls_adls_gen2` a réussi. Le pi
 
 ![Fichier ingéré](screenshots/20-adf-ingested-dataset.png)
 
-*Figure 20 — Chemin daté et taille du fichier cible.*
+*Figure 17 — Chemin daté et taille du fichier cible.*
 
 Une copie temporaire du blob cible a été téléchargée avec Azure CLI et comparée au fichier original par `Get-FileHash -Algorithm SHA256`. Empreinte commune :
 
@@ -374,7 +374,7 @@ Une copie temporaire du blob cible a été téléchargée avec Azure CLI et comp
 
 ![Contrôle SHA-256](screenshots/21-adf-ingestion-integrity.png)
 
-*Figure 21 — Vérification de l’intégrité du fichier ingéré.*
+*Figure 18 — Vérification de l’intégrité du fichier ingéré.*
 
 Ces résultats démontrent que la copie a conservé le contenu du fichier original et que le partitionnement par date de déclenchement fonctionne. Ils ne démontrent pas encore la qualité métier de la série ni la performance d’un modèle prédictif. La configuration Azure ML réalisée ensuite est décrite ci-dessous.
 
@@ -419,39 +419,39 @@ Le stockage et ADF sont restaurables par le script déjà testé. `scripts/deplo
 
 ![Workspace](screenshots/22-azure-ml-workspace-deployment.png)
 
-*Figure 22 — Workspace et ressources associées.*
+*Figure 19 — Workspace et ressources associées.*
 
 ![Datastore](screenshots/23-azure-ml-datastore-created.png)
 
-*Figure 23 — Datastore créé.*
+*Figure 20 — Datastore créé.*
 
 ![Dataset](screenshots/24-azure-ml-dataset-registered.png)
 
-*Figure 24 — Dataset Tabular v1.*
+*Figure 21 — Dataset Tabular v1.*
 
 ![Compute](screenshots/25-azure-ml-compute-cluster.png)
 
-*Figure 25 — Cluster CPU provisionné.*
+*Figure 22 — Cluster CPU provisionné.*
 
 ![Validation](screenshots/26-azure-ml-training-pipeline-validation.png)
 
-*Figure 26 — Validation du graphe.*
+*Figure 23 — Validation du graphe.*
 
 ![Pipeline exécuté](screenshots/30-azure-ml-training-pipeline-success.png)
 
-*Figure 27 — Exécution complète du pipeline (capture 30).*
+*Figure 24 — Exécution complète du pipeline (capture 30).*
 
 ![Métriques](screenshots/31-azure-ml-evaluation-metrics.png)
 
-*Figure 28 — Métriques du modèle (capture 31).*
+*Figure 25 — Métriques du modèle (capture 31).*
 
 ![Enregistrement](screenshots/32-azure-ml-model-registration.png)
 
-*Figure 29 — Enregistrement du modèle version 1 (capture 32).*
+*Figure 26 — Enregistrement du modèle version 1 (capture 32).*
 
 ![Sauvegarde](screenshots/33-azure-ml-model-backup.png)
 
-*Figure 30 — Sauvegarde des artefacts (capture 33).*
+*Figure 27 — Sauvegarde des artefacts (capture 33).*
 
 ## 10. Conclusion et périmètre validé
 

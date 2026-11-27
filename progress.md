@@ -13,7 +13,7 @@
 
 ## État actuel — 27/11/2026, entraînement et modèle validés
 
-Suivi : **91/104 tâches** réalisées selon la checklist (les contrôles d’exécution non exportés restent à confirmer). Infrastructure Azure et ingestion validées. Workspace, datastore, dataset Tabular v1 et cluster CPU créés. Le job `pjme_training_v2` est terminé ; ses métriques sont relevées et le modèle `forecastingmodelv1:1` est enregistré et sauvegardé. Inférence en temps réel, restauration complète et livraison finale restent à valider.
+Suivi : **92/104 tâches** réalisées selon la checklist (les contrôles d’exécution non exportés restent à confirmer). Infrastructure Azure et ingestion validées. Workspace, datastore, dataset Tabular v1 et cluster CPU créés. Le job `pjme_training_v2` est terminé ; ses métriques sont relevées et le modèle `forecastingmodelv1:1` est enregistré et sauvegardé. Inférence en temps réel, restauration complète et livraison finale restent à valider.
 
 ## Phase 1 — Infrastructure Azure
 
@@ -95,7 +95,7 @@ Suivi : **91/104 tâches** réalisées selon la checklist (les contrôles d’ex
 - [x] Correction des types de données — Edit Metadata
 - [x] Feature engineering — Execute Python Script
 - [x] Extraction de la variable Hour
-- [ ] Extraction de la variable Daysofweek
+- [x] Extraction de la variable Daysofweek
 - [x] Extraction de la variable Month
 - [x] Extraction de la variable Quarter
 - [x] Extraction de la variable Year
