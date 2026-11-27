@@ -1,6 +1,6 @@
 # Référence des commandes Azure CLI
 
-Référence actualisée le 27/11/2026 après validation de la restauration et de l’ingestion ADF. Les exemples multilignes sont destinés à Windows PowerShell (accent grave en fin de ligne). Sous Bash, utiliser la barre oblique inverse `\` à la place du caractère de continuation PowerShell et adapter les chemins et les variables.
+Référence actualisée le 27/11/2026 après validation de l’ingestion ADF, de l’entraînement et de l’enregistrement du modèle Azure ML. Les exemples multilignes sont destinés à Windows PowerShell (accent grave en fin de ligne). Sous Bash, utiliser la barre oblique inverse `\` à la place du caractère de continuation PowerShell et adapter les chemins et les variables.
 
 ## 1. Authentification et souscription
 
@@ -295,3 +295,16 @@ az ml job list --parent-job-name $jobId -g $rg -w $ws --query "[].{Component:dis
 Les commandes de création ne doivent être utilisées que si les ressources sont absentes. Un job `Queued` attend des ressources ; vérifier le quota et l'état des nœuds. Le dataset Tabular v1 et le graphe Classic prebuilt sont configurés via Studio. `scripts/backup-ml.ps1` conserve les métadonnées privées ; `scripts/deploy.ps1 -IncludeMl` restaure optionnellement le workspace et le cluster (non testé). Aucun secret ne doit être publié.
 
 Références : [Workspace CLI](https://learn.microsoft.com/cli/azure/ml/workspace), [Compute CLI](https://learn.microsoft.com/cli/azure/ml/compute), [Jobs CLI](https://learn.microsoft.com/cli/azure/ml/job), [Designer](https://learn.microsoft.com/azure/machine-learning/concept-designer).
+
+## 16. Vérification et sauvegarde du modèle
+
+```powershell
+$rg = "saibat-mohammed-mehdi"
+$ws = "ml-consumption-forecast-saibat"
+$jobId = "882c6469-6219-41f2-93f0-d716ae4034ee"
+az ml job show --name $jobId -g $rg -w $ws --query status -o tsv
+az ml model show --name forecastingmodelv1 --version 1 -g $rg -w $ws -o json
+az ml model download --name forecastingmodelv1 --version 1 -g $rg -w $ws --download-path ".\models"
+```
+
+Le job de référence est `Completed`. Le téléchargement a été réalisé et les artefacts sont conservés ; il ne constitue pas un test d'inférence.

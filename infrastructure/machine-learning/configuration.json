@@ -30,5 +30,12 @@
       "PJME_MW": "Decimal"
     }
   },
-  "status": "Création vérifiée le 27/11 ; restauration ML non testée ; allocation CPU bloquée par quota lors de la deuxième tentative."
+  "status": "Création vérifiée le 27/11 ; entraînement Completed et modèle enregistré ; restauration Azure ML complète non testée.",
+  "registered_model": {
+    "name": "forecastingmodelv1",
+    "version": 1,
+    "format": "ILearnerDotNet",
+    "artifact_path": "models/forecastingmodelv1/trained_model_outputs",
+    "inference_status": "not_tested"
+  }
 }

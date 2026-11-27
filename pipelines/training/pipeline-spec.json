@@ -5,7 +5,7 @@
   "experiment": "pjme-forecasting",
   "job_display_name": "pjme_training_v2",
   "job_id": "882c6469-6219-41f2-93f0-d716ae4034ee",
-  "status": "Running / Edit Metadata queued, dernier contrôle",
+  "status": "Completed",
   "compute": "cpu-cluster",
   "dataset": "pjme_hourly_dataset:1",
   "nodes": {
@@ -67,8 +67,20 @@
     }
   },
   "limitations": [
-    "Vérifier paramètres exacts dans le job sauvegardé.",
-    "Vérifier le tri, les bornes temporelles et les horodatages répétés avant de conclure.",
-    "Aucune métrique confirmée ; modèle et inférence non validés."
-  ]
+    "Vérifier les paramètres exacts du job sauvegardé et la frontière temporelle réelle dans les partitions Azure.",
+    "Contrôle local : 4 horodatages répétés avec mesures différentes ; aucune intersection temporelle à la frontière du split local.",
+    "Inférence en temps réel et restauration complète non testées."
+  ],
+  "evaluation_metrics": {
+    "coefficient_of_determination": 0.5917901,
+    "mean_absolute_error_mw": 3095.192,
+    "relative_absolute_error": 0.6141362,
+    "relative_squared_error": 0.4082099,
+    "root_mean_squared_error_mw": 4145.899
+  },
+  "registered_model": {
+    "name": "forecastingmodelv1",
+    "version": 1,
+    "status": "Registered and downloaded"
+  }
 }

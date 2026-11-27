@@ -1,8 +1,8 @@
 # Conception d'un pipeline de prévision de la consommation électrique sur Microsoft Azure
 
-**État d'avancement au 27/11/2026 — infrastructure, ingestion et configuration Azure ML validées.**
+**État d’avancement au 27/11/2026 — ingestion, entraînement, évaluation et enregistrement du modèle validés.**
 
-Le stockage ADLS Gen2 et la configuration Azure Data Factory ont été restaurés automatiquement après la réinitialisation. Le pipeline d'ingestion a été exécuté avec succès et le fichier cible a été vérifié par SHA-256. Le fichier brut `datalake/raw/2026/11/27/pjme-hourly.csv` est prêt pour Azure Machine Learning. Le workspace, le datastore, le dataset et le cluster CPU sont créés. Le pipeline est configuré et soumis ; l’entraînement, l’évaluation et l’inférence restent à confirmer. Les sections relatives aux tests des 25 et 26 novembre conservent l'historique et renvoient aux résultats du 27 novembre.
+Le stockage ADLS Gen2 et la configuration Azure Data Factory ont été restaurés automatiquement après la réinitialisation. Le pipeline d'ingestion a été exécuté avec succès et le fichier cible a été vérifié par SHA-256. Le fichier brut `datalake/raw/2026/11/27/pjme-hourly.csv` est prêt pour Azure Machine Learning. Le workspace, le datastore, le dataset et le cluster CPU sont créés. Le pipeline d’entraînement est terminé, les métriques sont disponibles et le modèle est enregistré. L’inférence en temps réel reste à valider. Les sections relatives aux tests des 25 et 26 novembre conservent l'historique et renvoient aux résultats du 27 novembre.
 
 ## 1. Configuration de l'infrastructure Azure
 
@@ -228,13 +228,13 @@ Le script s'arrête en cas de configuration non conforme ou de divergence d'empr
 
 Le script nécessite une souscription active, un groupe de ressources existant, les permissions de gestion et d'accès aux données, un nom de compte disponible si nécessaire et le CSV original conservé localement. Les branches de création et de chargement sont implémentées mais n'ont pas encore été exécutées automatiquement sur un environnement dépourvu des ressources lors du test présenté. Les opérations manuelles correspondantes avaient réussi. Le test automatique du stockage et d’ADF a ensuite réussi le 27/11 (section 8).
 
-À ce stade du test de stockage, la restauration ADF et des ressources Azure ML n’avait pas encore été mise en œuvre. Les sections 7 et 8 décrivent respectivement la préparation puis la validation de la restauration ADF. Azure ML reste à intégrer. Les étapes détaillées sont décrites dans [restore.md](restore.md).
+À ce stade du test de stockage, la restauration ADF et des ressources Azure ML n’avait pas encore été mise en œuvre. Les sections 7 et 8 décrivent respectivement la préparation puis la validation de la restauration ADF. La section 9 décrit la réalisation Azure ML. Les étapes détaillées sont décrites dans [restore.md](restore.md).
 
 ## 6. État du projet et gouvernance initiale
 
 Le stockage ADLS Gen2 et l'ingestion sont opérationnels au 27/11. Le [catalogue de données](data_catalog.md) décrit le schéma validé du PJME, ses emplacements, sa traçabilité et les contrôles d'intégrité. L'authentification Entra ID, la désactivation de l'accès anonyme et le chiffrement contribuent à sécuriser le stockage, mais ne constituent pas à eux seuls une démonstration de conformité RGPD.
 
-La section suivante présente la configuration ADF réalisée le 26/11/2026. Aucun résultat d’entraînement ni aucune métrique de prévision n’est encore disponible.
+La section suivante présente la configuration ADF réalisée le 26/11/2026. Les résultats d’entraînement et les métriques sont présentés en section 9.
 
 ## 7. Configuration de l’ingestion avec Azure Data Factory
 
@@ -379,7 +379,7 @@ Une copie temporaire du blob cible a été téléchargée avec Azure CLI et comp
 Ces résultats démontrent que la copie a conservé le contenu du fichier original et que le partitionnement par date de déclenchement fonctionne. Ils ne démontrent pas encore la qualité métier de la série ni la performance d’un modèle prédictif. La configuration Azure ML réalisée ensuite est décrite ci-dessous.
 
 
-## 9. Azure ML — point de situation du 27/11/2026 (avant résultats)
+## 9. Azure ML — entraînement et résultats du 27/11/2026
 
 ### Infrastructure vérifiée
 
@@ -393,13 +393,25 @@ Ces résultats démontrent que la copie a conservé le contenu du fichier origin
 
 ### Pipeline Designer
 
-Le pipeline Classic prebuilt `pl_pjme_forecasting` est configuré et soumis. Une branche indépendante `Summarize Data` produit les statistiques. La branche principale applique `Clean Missing Data` (suppression des lignes incomplètes, aucune valeur manquante détectée dans le CSV), `Remove Duplicate Rows` (toutes les colonnes), `Edit Metadata` (Datetime), `Execute Python Script` (tri chronologique et six variables calendaires), `Select Columns in Dataset` (Hour, Daysofweek, Month, Quarter, Year, Dayofyear, PJME_MW), puis `Split Data` (80/20 sans randomisation, configuration à vérifier dans le job). `Boosted Decision Tree Regression` alimente `Train Model` avec `PJME_MW` comme cible ; `Score Model` utilise la seconde partition ; `Evaluate Model` reçoit les prédictions. Le code Python est conservé dans `src/feature_engineering.py`.
+Le pipeline Classic prebuilt `pl_pjme_forecasting` a été configuré et exécuté avec succès. Une branche indépendante `Summarize Data` produit les statistiques. La branche principale applique `Clean Missing Data` (suppression des lignes incomplètes, aucune valeur manquante détectée dans le CSV), `Remove Duplicate Rows` (toutes les colonnes), `Edit Metadata` (Datetime), `Execute Python Script` (tri chronologique et six variables calendaires), `Select Columns in Dataset` (Hour, Daysofweek, Month, Quarter, Year, Dayofyear, PJME_MW), puis `Split Data` (80/20 sans randomisation, configuration à vérifier dans le job). `Boosted Decision Tree Regression` alimente `Train Model` avec `PJME_MW` comme cible ; `Score Model` utilise la seconde partition ; `Evaluate Model` reçoit les prédictions. Le code Python est conservé dans `src/feature_engineering.py`.
 
 Les quatre horodatages répétés ne sont pas nécessairement des lignes identiques ; il faut vérifier la frontière des partitions et la régularité temporelle. Les variables calendaires sont disponibles à l'avance : le modèle est une régression temporelle à partir du calendrier, pas un modèle autorégressif.
 
 ### Exécution et limites
 
-Expérience `pjme-forecasting`, job `pjme_training_v2` (`882c6469-6219-41f2-93f0-d716ae4034ee`). Le dernier contrôle confirme quatre composants terminés : Summarize Data, Clean Missing Data, Remove Duplicate Rows et initialisation de Boosted Decision Tree Regression. Edit Metadata est en attente d'allocation ; le quota régional Dedicated est de 20 vCPU, 19 utilisés, 2 requis. L'entraînement, les prédictions et l'évaluation ne sont pas confirmés. Aucune métrique, aucun modèle enregistré ni service d'inférence validé ne sont déclarés. Le cluster respecte la configuration demandée mais n'a aucun nœud alloué au dernier contrôle.
+Expérience `pjme-forecasting`, job `pjme_training_v2` (`882c6469-6219-41f2-93f0-d716ae4034ee`) : statut **Completed** le 27/11/2026. Les onze composants de traitement, de configuration de l'algorithme, d'entraînement, de scoring et d'évaluation sont terminés. Le modèle `forecastingmodelv1`, version 1, a été enregistré depuis Train Model et ses artefacts ont été téléchargés puis versionnés (commit `889792d`). L'inférence en temps réel reste à créer et à tester. La restauration complète Azure ML n'a pas été validée.
+
+| Indicateur | Résultat |
+|---|---:|
+| R² (coefficient de détermination) | 0,5917901 |
+| MAE | 3 095,192 MW |
+| RMSE | 4 145,899 MW |
+| Erreur absolue relative (RAE) | 0,6141362 |
+| Erreur quadratique relative (RSE) | 0,4082099 |
+
+Le modèle explique environ 59,18 % de la variance de la consommation sur le jeu de test évalué. L'écart absolu moyen est d'environ 3 095 MW et la RMSE d'environ 4 146 MW, ce qui montre une marge d'amélioration. Les variables calendaires seules permettent d'établir un premier modèle de référence ; l'ajout de retards de consommation, de statistiques glissantes calculées sans fuite temporelle et de données météorologiques constitue une piste d'amélioration. Les métriques ne constituent pas une validation de production.
+
+Un contrôle complémentaire local du CSV (SHA-256 identique au fichier ingéré) confirme 145 366 lignes après suppression des lignes strictement identiques et des valeurs manquantes. Quatre horodatages sont répétés avec des mesures différentes. Après tri stable et séparation locale à `int(0.8 * n)`, on obtient 116 292 lignes d'entraînement et 29 074 lignes de test, avec une frontière entre le 09/04/2015 à 14:00 et à 15:00 (horodatages tels que fournis, fuseau métier non confirmé). Aucun horodatage n'est commun aux deux partitions de ce contrôle local. Ce résultat ne remplace pas la vérification des partitions effectivement produites par Azure ML, dont les tailles exactes n'ont pas été exportées.
 
 ### Reproductibilité
 
@@ -424,3 +436,23 @@ Le stockage et ADF sont restaurables par le script déjà testé. `scripts/deplo
 ![Validation](screenshots/26-azure-ml-training-pipeline-validation.png)
 
 *Figure 26 — Validation du graphe.*
+
+![Pipeline exécuté](screenshots/30-azure-ml-training-pipeline-success.png)
+
+*Figure 27 — Exécution complète du pipeline (capture 30).*
+
+![Métriques](screenshots/31-azure-ml-evaluation-metrics.png)
+
+*Figure 28 — Métriques du modèle (capture 31).*
+
+![Enregistrement](screenshots/32-azure-ml-model-registration.png)
+
+*Figure 29 — Enregistrement du modèle version 1 (capture 32).*
+
+![Sauvegarde](screenshots/33-azure-ml-model-backup.png)
+
+*Figure 30 — Sauvegarde des artefacts (capture 33).*
+
+## 10. Conclusion et périmètre validé
+
+La chaîne Azure, de l'ingestion du CSV brut jusqu'au modèle entraîné, évalué et enregistré, est opérationnelle pour le traitement réalisé le 27/11. Le stockage et la configuration ADF ont fait l'objet d'une restauration réussie. Le modèle est conservé sous la forme ILearnerDotNet avec ses fichiers de scoring, de schéma et d'environnement. La création et le test d'un pipeline d'inférence temps réel, la vérification du contrat d'entrée sans la cible et la restauration complète de la chaîne ML restent des travaux à réaliser. La provenance, la licence et la conformité RGPD complète ne sont pas établies par les seuls contrôles techniques.

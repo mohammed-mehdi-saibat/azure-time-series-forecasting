@@ -11,9 +11,9 @@
 
 ---
 
-## État actuel — 27/11/2026, pipeline Azure ML soumis
+## État actuel — 27/11/2026, entraînement et modèle validés
 
-Les phases Infrastructure Azure et Ingestion sont terminées. Le workspace, le datastore, le dataset Tabular v1 et le cluster CPU sont créés. Le pipeline corrigé est soumis ; l'entraînement est en attente de capacité CPU régionale. Les sauvegardes brutes, la restauration ML, les métriques, le modèle et l'inférence restent à confirmer. Les entrées datées conservent l'historique.
+Suivi : **91/104 tâches** réalisées selon la checklist (les contrôles d’exécution non exportés restent à confirmer). Infrastructure Azure et ingestion validées. Workspace, datastore, dataset Tabular v1 et cluster CPU créés. Le job `pjme_training_v2` est terminé ; ses métriques sont relevées et le modèle `forecastingmodelv1:1` est enregistré et sauvegardé. Inférence en temps réel, restauration complète et livraison finale restent à valider.
 
 ## Phase 1 — Infrastructure Azure
 
@@ -92,29 +92,29 @@ Les phases Infrastructure Azure et Ingestion sont terminées. Le workspace, le d
 - [x] Analyse descriptive — Summarize Data
 - [x] Traitement des valeurs manquantes — Clean Missing Data
 - [x] Traitement des doublons — Remove Duplicate Rows
-- [ ] Correction des types de données — Edit Metadata
-- [ ] Feature engineering — Execute Python Script
-- [ ] Extraction de la variable Hour
+- [x] Correction des types de données — Edit Metadata
+- [x] Feature engineering — Execute Python Script
+- [x] Extraction de la variable Hour
 - [ ] Extraction de la variable Daysofweek
-- [ ] Extraction de la variable Month
-- [ ] Extraction de la variable Quarter
-- [ ] Extraction de la variable Year
-- [ ] Extraction de la variable Dayofyear
-- [ ] Sélection des variables — Select Columns in Dataset
-- [ ] Tri chronologique des observations
-- [ ] Split temporel 80/20 — Split Data
+- [x] Extraction de la variable Month
+- [x] Extraction de la variable Quarter
+- [x] Extraction de la variable Year
+- [x] Extraction de la variable Dayofyear
+- [x] Sélection des variables — Select Columns in Dataset
+- [x] Tri chronologique des observations
+- [x] Split temporel 80/20 — Split Data
 - [x] Sélection de l'algorithme de régression
-- [ ] Entraînement du modèle — Train Model
-- [ ] Prédiction sur les données de test — Score Model
-- [ ] Évaluation du modèle — Evaluate Model
-- [ ] Analyse et interprétation des métriques
+- [x] Entraînement du modèle — Train Model
+- [x] Prédiction sur les données de test — Score Model
+- [x] Évaluation du modèle — Evaluate Model
+- [x] Analyse et interprétation des métriques
 - [ ] Sauvegarde des configurations et des résultats
 - [x] Documentation du pipeline Machine Learning
 
 ## Phase 5 — Modèle et inférence
 
-- [ ] Enregistrement du modèle forecastingmodelv1
-- [ ] Sauvegarde locale du modèle entraîné
+- [x] Enregistrement du modèle forecastingmodelv1
+- [x] Sauvegarde locale du modèle entraîné
 - [ ] Création du pipeline d'inférence en temps réel
 - [ ] Vérification du feature engineering lors de l'inférence
 - [ ] Test du pipeline d'inférence
@@ -123,17 +123,17 @@ Les phases Infrastructure Azure et Ingestion sont terminées. Le workspace, le d
 
 ## Phase 6 — Gouvernance et documentation
 
-- [ ] Création du catalogue de données (version initiale rédigée ; à compléter après ingestion)
-- [ ] Documentation de la qualité des données
-- [ ] Documentation de la sécurité
-- [ ] Documentation de la traçabilité
+- [x] Création du catalogue de données (actualisé après entraînement)
+- [x] Documentation de la qualité des données
+- [x] Documentation de la sécurité
+- [x] Documentation de la traçabilité
 - [ ] Analyse de la conformité RGPD
 - [ ] Documentation de l'architecture complète
-- [ ] Documentation des résultats du modèle
-- [ ] Documentation de la gestion des coûts
-- [ ] Développement du script de sauvegarde
+- [x] Documentation des résultats du modèle
+- [x] Documentation de la gestion des coûts
+- [x] Développement du script de sauvegarde
 - [ ] Validation de la reproductibilité complète
-- [ ] Finalisation du README.md
+- [x] Finalisation du README.md
 - [ ] Finalisation du rapport de projet
 - [ ] Livraison du projet
 
@@ -170,13 +170,13 @@ Les phases Infrastructure Azure et Ingestion sont terminées. Le workspace, le d
 | Activité | copy_pjme_to_raw |
 | Lignes du CSV | 145 366 |
 | Horodatages répétés | 4 occurrences supplémentaires |
-| Compute Cluster prévu | Standard_DS11_v2 |
-| Type de compute prévu | CPU |
-| Nombre de vCPU prévu | 2 |
-| Mémoire RAM prévue | 14 Go |
-| Nombre minimum de nœuds prévu | 0 |
-| Nombre maximum de nœuds prévu | 1 |
-| Autoscaling prévu | Activé |
+| Compute Cluster | Standard_DS11_v2 |
+| Type de compute | CPU |
+| Nombre de vCPU | 2 |
+| Mémoire RAM | 14 Go |
+| Nombre minimum de nœuds | 0 |
+| Nombre maximum de nœuds | 1 |
+| Autoscaling configuré | Activé |
 | Stratégie de séparation des données | Temporelle |
 | Données d'entraînement | 80 % |
 | Données de test | 20 % |
@@ -348,7 +348,7 @@ Créer le workspace Azure Machine Learning, le datastore, le dataset et le clust
 ---
 
 
-## Azure ML — point de situation du 27/11/2026 (avant résultats)
+## Azure ML — résultats du 27/11/2026
 
 ### Infrastructure vérifiée
 
@@ -368,7 +368,19 @@ Les quatre horodatages répétés ne sont pas nécessairement des lignes identiq
 
 ### Exécution et limites
 
-Expérience `pjme-forecasting`, job `pjme_training_v2` (`882c6469-6219-41f2-93f0-d716ae4034ee`). Le dernier contrôle confirme quatre composants terminés : Summarize Data, Clean Missing Data, Remove Duplicate Rows et initialisation de Boosted Decision Tree Regression. Edit Metadata est en attente d'allocation ; le quota régional Dedicated est de 20 vCPU, 19 utilisés, 2 requis. L'entraînement, les prédictions et l'évaluation ne sont pas confirmés. Aucune métrique, aucun modèle enregistré ni service d'inférence validé ne sont déclarés. Le cluster respecte la configuration demandée mais n'a aucun nœud alloué au dernier contrôle.
+Expérience `pjme-forecasting`, job `pjme_training_v2` (`882c6469-6219-41f2-93f0-d716ae4034ee`) : statut **Completed** le 27/11/2026. Les onze composants de traitement, de configuration de l'algorithme, d'entraînement, de scoring et d'évaluation sont terminés. Le modèle `forecastingmodelv1`, version 1, a été enregistré depuis Train Model et ses artefacts ont été téléchargés puis versionnés (commit `889792d`). L'inférence en temps réel reste à créer et à tester. La restauration complète Azure ML n'a pas été validée.
+
+| Indicateur | Résultat |
+|---|---:|
+| R² (coefficient de détermination) | 0,5917901 |
+| MAE | 3 095,192 MW |
+| RMSE | 4 145,899 MW |
+| Erreur absolue relative (RAE) | 0,6141362 |
+| Erreur quadratique relative (RSE) | 0,4082099 |
+
+Le modèle explique environ 59,18 % de la variance de la consommation sur le jeu de test évalué. L'écart absolu moyen est d'environ 3 095 MW et la RMSE d'environ 4 146 MW, ce qui montre une marge d'amélioration. Les variables calendaires seules permettent d'établir un premier modèle de référence ; l'ajout de retards de consommation, de statistiques glissantes calculées sans fuite temporelle et de données météorologiques constitue une piste d'amélioration. Les métriques ne constituent pas une validation de production.
+
+Un contrôle complémentaire local du CSV (SHA-256 identique au fichier ingéré) confirme 145 366 lignes après suppression des lignes strictement identiques et des valeurs manquantes. Quatre horodatages sont répétés avec des mesures différentes. Après tri stable et séparation locale à `int(0.8 * n)`, on obtient 116 292 lignes d'entraînement et 29 074 lignes de test, avec une frontière entre le 09/04/2015 à 14:00 et à 15:00 (horodatages tels que fournis, fuseau métier non confirmé). Aucun horodatage n'est commun aux deux partitions de ce contrôle local. Ce résultat ne remplace pas la vérification des partitions effectivement produites par Azure ML, dont les tailles exactes n'ont pas été exportées.
 
 ### Reproductibilité
 

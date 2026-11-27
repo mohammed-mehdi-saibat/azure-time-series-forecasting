@@ -1,6 +1,6 @@
 # Catalogue de données — PJME Hourly
 
-**Mise à jour : 27/11/2026 — ingestion et intégrité vérifiées**
+**Mise à jour : 27/11/2026 — ingestion, entraînement et enregistrement vérifiés**
 
 ## 1. Identification du jeu de données
 
@@ -35,7 +35,7 @@ Les noms, le format des dates et la période couverte ont été validés par `sr
 | Original local | `data/raw/` | Disponible |
 | Source cloud | `source/pjme-hourly.csv` | Disponible, vérifiée |
 | Zone brute ADLS Gen2 | `datalake/raw/2026/11/27/pjme-hourly.csv` | Ingestion et SHA-256 vérifiés le 27/11 |
-| Dataset Azure ML | À créer à partir du fichier ingéré vérifié | Non enregistré |
+| Dataset Azure ML | `pjme_hourly_dataset:1` (Tabular v1) | Enregistré |
 
 Compte de stockage : `stconsumptionforecast` (North Europe).
 
@@ -82,9 +82,9 @@ CSV local original
   -> source/pjme-hourly.csv (vérifié par SHA-256)
   -> Azure Data Factory / pl_pjme_ingestion / copy_pjme_to_raw (exécuté avec succès)
   -> datalake/raw/YYYY/MM/DD/pjme-hourly.csv (copie vérifiée le 27/11)
-  -> Azure ML Datastore et Dataset (prévus)
-  -> Prétraitement, entraînement et évaluation (prévus)
-  -> forecastingmodelv1 et inférence (prévus)
+  -> Azure ML Datastore et Dataset (validés)
+  -> Prétraitement, entraînement et évaluation (terminés)
+  -> forecastingmodelv1:1 (enregistré) -> inférence (à valider)
 ```
 
 Preuves : [création des conteneurs](screenshots/07-storage-containers-created.png), [chargement du fichier](screenshots/08-source-dataset-uploaded.png) et [test d'intégrité](screenshots/09-storage-automation-test.png).
@@ -105,7 +105,7 @@ URI : `abfss://datalake@stconsumptionforecast.dfs.core.windows.net/raw/2026/11/2
 
 Preuves : [restauration](screenshots/17-infrastructure-restoration-test.png), [connexion](screenshots/18-adf-restored-connection-test.png), [exécution](screenshots/19-adf-pipeline-run-success.png), [blob cible](screenshots/20-adf-ingested-dataset.png), [intégrité](screenshots/21-adf-ingestion-integrity.png).
 
-Le fichier cible a été référencé par Azure ML le 27/11. Les quatre horodatages répétés, la régularité et les éventuelles valeurs aberrantes restent à analyser avant entraînement.
+Le fichier cible a été référencé par Azure ML le 27/11. Les quatre horodatages répétés sont des mesures distinctes ; leur cause métier reste à confirmer.
 
 ## 8. Dataset Azure ML enregistré
 
@@ -119,6 +119,8 @@ Le fichier cible a été référencé par Azure ML le 27/11. Les quatre horodata
 | Schéma | Datetime (Date), PJME_MW (Decimal), Path exclu |
 | Variables dérivées configurées | Hour, Daysofweek, Month, Quarter, Year, Dayofyear |
 | Cible | PJME_MW (MW) |
-| Évaluation prévue | 80/20 temporel, MAE, RMSE, R² |
+| Évaluation configurée | 80/20 temporel, MAE, RMSE, R² |
 
-La création du dataset a été vérifiée dans Studio. L'exécution des transformations et la frontière temporelle doivent encore être validées. Les métriques ne sont pas disponibles au dernier contrôle. Les données d'origine restent intactes dans la zone brute.
+La création du dataset et l’exécution des transformations sont validées. Les données d’origine restent intactes dans la zone brute. Les métriques sont conservées dans `docs/results/evaluation-metrics.json`. La frontière exacte dans les sorties Azure reste à vérifier.
+
+Un contrôle complémentaire local du CSV (SHA-256 identique au fichier ingéré) confirme 145 366 lignes après suppression des lignes strictement identiques et des valeurs manquantes. Quatre horodatages sont répétés avec des mesures différentes. Après tri stable et séparation locale à `int(0.8 * n)`, on obtient 116 292 lignes d'entraînement et 29 074 lignes de test, avec une frontière entre le 09/04/2015 à 14:00 et à 15:00 (horodatages tels que fournis, fuseau métier non confirmé). Aucun horodatage n'est commun aux deux partitions de ce contrôle local. Ce résultat ne remplace pas la vérification des partitions effectivement produites par Azure ML, dont les tailles exactes n'ont pas été exportées.

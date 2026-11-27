@@ -1,0 +1,16 @@
+{
+  "job_display_name": "pjme_training_v2",
+  "job_id": "882c6469-6219-41f2-93f0-d716ae4034ee",
+  "status": "Completed",
+  "date": "2026-11-27",
+  "algorithm": "Boosted Decision Tree Regression",
+  "source": "Azure ML Designer, Evaluate Model / Metrics, docs/screenshots/31-azure-ml-evaluation-metrics.png",
+  "model": "forecastingmodelv1:1",
+  "metrics": {
+    "coefficient_of_determination": 0.5917901,
+    "mean_absolute_error_mw": 3095.192,
+    "relative_absolute_error": 0.6141362,
+    "relative_squared_error": 0.4082099,
+    "root_mean_squared_error_mw": 4145.899
+  }
+}

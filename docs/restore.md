@@ -105,7 +105,7 @@ Résultats attendus : HNS `true`, conteneurs `source` et `datalake`, blob `pjme-
 ## 5. Ressources et opérations non couvertes par le script
 
 - Exécution de l’ingestion : opération séparée par choix, documentée en section 9 et validée le 27/11.
-- Azure Machine Learning Workspace, Compute Cluster, Datastore et Dataset.
+- Datastore et Dataset Azure ML ; workspace et cluster sont couverts par l’extension optionnelle non testée (`-IncludeMl`).
 - Pipelines d'entraînement et d'inférence, modèle et résultats.
 
 ## 6. Dépannage
@@ -127,7 +127,7 @@ Résultats attendus : HNS `true`, conteneurs `source` et `datalake`, blob `pjme-
 - 26/11/2026 : script étendu testé sur le compte, les deux conteneurs et le blob existants ; vérification SHA-256 réussie.
 - 26/11/2026 : export ADF et préparation du template autonome ; sa validation était prévue pour le lendemain.
 - 27/11/2026 : branches de création et de chargement testées avec succès après réinitialisation.
-- 27/11/2026 : restauration ADF réussie, connexion vérifiée, pipeline déclenché séparément avec succès et SHA-256 cible identique. Le script ne restaure pas encore Azure ML ; la reproductibilité complète du projet reste à démontrer.
+- 27/11/2026 : restauration ADF réussie, connexion vérifiée, pipeline déclenché séparément avec succès et SHA-256 cible identique. La restauration automatique complète d’Azure ML n’a pas été testée ; la reproductibilité complète du projet reste à démontrer.
 
 ## 8. Sauvegarde avant la réinitialisation
 
@@ -203,8 +203,24 @@ Ne pas relancer le déploiement pendant un job actif. Après réinitialisation, 
 
 1. Exécuter ADF séparément et vérifier le chemin daté réel et le SHA-256 cible (section 9).
 2. Dans Studio, recréer `ds_pjme_datalake` (Azure Blob Storage, `stconsumptionforecast`, conteneur `datalake`, clé de compte autorisée). Ne jamais afficher, versionner ou exporter la clé. Récupération via `az storage account keys list --account-name stconsumptionforecast --resource-group saibat-mohammed-mehdi --query "[0].value" -o tsv | Set-Clipboard` ; coller dans Studio puis `Set-Clipboard -Value ""`.
-3. Créer `pjme_hourly_dataset` en Tabular v1 depuis ce datastore. Sélectionner le fichier de la date d'ingestion réelle (27/11/2026 pour le test documenté), CSV délimité par virgules, UTF-8, mêmes en-têtes, aucun saut de ligne, inclure Datetime (format `%Y-%m-%d %H:%M:%S`) et PJME_MW (Decimal), exclure Path. Ne pas désactiver la validation.
+3. Créer `pjme_hourly_dataset` en Tabular v1 depuis ce datastore. Sélectionner le fichier de la date d'ingestion réelle (27/11/2026 pour le test documenté), CSV délimité par virgules, UTF-8, mêmes en-têtes, aucune ligne ignorée, inclure Datetime (format `%Y-%m-%d %H:%M:%S`) et PJME_MW (Decimal), exclure Path. Ne pas désactiver la validation.
 4. Reconstituer Classic prebuilt dans Designer avec `pipelines/training/pipeline-spec.json` et `src/feature_engineering.py`. Valider, choisir `cpu-cluster`, soumettre et contrôler les résultats. Les exports CLI ne constituent pas une définition Designer portable garantie.
 5. Le script `scripts/backup-ml.ps1` permet de sauvegarder les métadonnées dans un dossier privé voisin du dépôt. Vérifier les fichiers non vides et les garder hors Git. Télécharger les résultats et artefacts du modèle séparément une fois disponibles.
 
 Le quota régional peut empêcher l'allocation d'un nœud malgré un provisionnement réussi. Ne pas modifier les ressources d'autres étudiants. La restauration complète et l'inférence restent à valider.
+
+## 11. Sauvegarde et reprise du modèle entraîné
+
+Le modèle `forecastingmodelv1:1` est enregistré et sauvegardé dans `models/forecastingmodelv1/trained_model_outputs/`. Le format est ILearnerDotNet (`data.ilearner`), accompagné de `score.py`, `conda_env.yaml`, `_schema.json` et des métadonnées. Conserver l'arborescence complète et vérifier que les fichiers sont non vides.
+
+Pour récupérer le modèle tant que le workspace existe :
+
+```powershell
+az ml model download --name forecastingmodelv1 --version 1 `
+    --resource-group saibat-mohammed-mehdi `
+    --workspace-name ml-consumption-forecast-saibat `
+    --download-path ".\models"
+Get-ChildItem .\models -Recurse -File | Select-Object Name,Length
+```
+
+Après réinitialisation, recréer le workspace et vérifier les droits. Dans Studio, enregistrer les artefacts locaux comme modèle personnalisé uniquement si la version n'existe pas ; conserver le dossier parent contenant `trained_model_outputs` afin de respecter le chemin attendu par `score.py`. Contrôler l'environnement et le contrat de scoring. Cette procédure de réenregistrement local et de déploiement n'a pas été testée. Ne pas assimiler un modèle enregistré à un endpoint fonctionnel.
